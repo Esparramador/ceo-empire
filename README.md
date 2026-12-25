@@ -7,7 +7,7 @@
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 179 tests
+npm test           # 184 tests
 npm run build      # producción en dist/public
 npm run preview
 ```
@@ -18,12 +18,22 @@ npm run preview
 - **Desbloqueo por historia o por compra:** cada línea se abre completando su misión principal o comprando su edificio en el mapa. Nivel de edificio multiplica su generador (Nv3 x2.56); sin edificio opera a x0.50 desde el HQ.
 - **Comprar donde quieras:** panel Imperio IA (chip inferior), tarjeta en la puerta del negocio, teclas B/U, panel Imperio (Tab) con compra directa. Managers IA visibles como robots en la puerta; empleados contratados en la calle +10% también a la IA.
 - **Mundo que afecta al idle:** secundarias y jefes derrotados = boost x2 10 min, búsqueda ≥3★ = -20% IA, Taxi Crafter paga carreras, club x2 de noche. Offline unificado: negocios del mapa + managers, con cap ampliable.
-- **Móvil:** joystick táctil, botones F/E/B/U/ataque/salto, giro de cámara y panel a pantalla completa.
+- **Móvil:** joystick analógico (velocidad parcial + sprint al fondo), arrastre con dedo derecho para cámara yaw/pitch, botones F/E/B/U/ataque/salto-freno y panel a pantalla completa.
 - **Guardado:** partida del mundo `ceo-empire-save-v3` intacta + capa IA versionada con checksum y doble slot; la copia legacy nunca se borra.
 - **`/?classic=1`:** juego original sin capa idle. **`/?panel=1`:** panel idle suelto del MVP anterior.
 - **CTA Shopy Crafter:** guías gratis y contacto con UTM en el panel. Agentes siempre a contacto personalizado.
 
 Arquitectura: motor puro en `src/engine/`, mapeo mundo↔idle en `src/idle/integration.ts`, estado compartido en `src/idle/idleStore.ts`, balizas/managers 3D en `src/game/IdleWorld.tsx`, panel en `src/idle/IdleLayer.tsx`.
+
+## ✨ Pasada visual y dinámica
+
+Sobre los GLB construidos, sin regenerar Blender (no disponible en el entorno de build; los generadores `blender/*.py` quedaron actualizados para la próxima regeneración):
+
+- **PBR runtime** (`src/game/visuals.ts`): clasificación por nombre de material — pintura de coche con clearcoat, cristal físico, escaparates, piel con sheen, tela/cuero/metal/follaje con microdetalle procedural (bump), asfalto y aceras que se vuelven reflectantes al mojarse.
+- **Ciudad viva**: tráfico ambiente con los coches Blender (frenan y pitan), equipos de tejado/antenas con baliza instanciados, charcos, alcantarillas, agua de fuente, anillo dorado del HQ, láseres del Club Diamante, motas/luciérnagas y chubascos periódicos con suelo mojado. Forzar con `?weather=rain|clear`.
+- **Calidad adaptativa**: perfil low/medium/high por dispositivo (`?quality=low|medium|high`), DPR dinámico según FPS, sombras suaves, niebla/exposición por hora y lluvia, respeto a `prefers-reduced-motion`.
+- **Dinámica**: aceleración analógica, coyote/buffer de salto, pasos/aterrizaje, cámara al hombro con FOV de sprint; conducción con derrape real (grip lateral), substeps antitu­nel, choques que deslizan, humo de derrape, suspensión; NPC con LOS, separación, knockback con colisión, stagger y telegraph de ataque; colisión con props grandes y coches aparcados.
+- **Feedback**: partículas (impacto, polvo, humo, cobro idle, checkpoints), trazadoras y destello de disparo, sonidos de bocina/pasos/derrape/cobro/manager, compresor de audio y motor con subgrave. Pausa global real: diálogo/panel idle/pausa congelan IA, vehículos y misiones (la economía idle sigue).
 
 ---
 

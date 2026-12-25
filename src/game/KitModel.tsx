@@ -5,15 +5,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { enhanceObject } from "./visuals";
 
 export const kitUrl = (name: string) => `${import.meta.env.BASE_URL}assets/kit/${name}.glb`;
 
 function prepare(obj: THREE.Object3D) {
-  obj.traverse(o => {
-    const m = o as THREE.Mesh;
-    if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; }
-  });
-  return obj;
+  return enhanceObject(obj);
 }
 
 /** Un modelo del kit colocado en el mundo (clon independiente). */
@@ -32,6 +29,7 @@ export function KitInstances({ name, transforms, scale = 1 }: { name: string; tr
   const { scene } = useGLTF(kitUrl(name));
   const parts = useMemo(() => {
     const out: Array<{ geometry: THREE.BufferGeometry; material: THREE.Material; matrix: THREE.Matrix4 }> = [];
+    enhanceObject(scene);
     scene.updateMatrixWorld(true);
     scene.traverse(o => {
       const m = o as THREE.Mesh;

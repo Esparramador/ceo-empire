@@ -8,6 +8,7 @@ import { BUSINESSES, MAIN_MISSIONS, SIDE_MISSIONS, MAX_BUSINESS_LEVEL, missionBy
 import { useGame, formatMoney } from "../lib/gameStore";
 import { runtime, input, camera as camState } from "../lib/world";
 import { talkTo } from "../game/interactions";
+import { unlockAudio } from "../lib/audio";
 import { useIdle, idleIncomePerSec, worldSnapshot } from "./idleStore";
 import { businessOf, generatorMults, generatorOfBusiness, isSideMission, isUnlocked, unlockHint, unlocksFromMission, worldGlobalMult, worldOf } from "./integration";
 import { LOGO } from "./logo";
@@ -23,10 +24,13 @@ function TouchControls() {
   const joyRef = useRef<HTMLDivElement>(null);
   if (phase !== "playing") return null;
   const setKeys = (x: number, y: number) => {
-    const k = input.keys;
-    const set = (key: string, on: boolean) => (on ? k.add(key) : k.delete(key));
-    set("w", y < -0.35); set("s", y > 0.35); set("a", x < -0.35); set("d", x > 0.35);
-    set("shift", Math.hypot(x, y) > 0.92);
+    const dead = 0.12;
+    const mag = Math.hypot(x, y);
+    const scale = mag > dead ? (mag - dead) / (1 - dead) / (mag || 1) : 0;
+    input.moveX = x * scale;
+    input.moveY = y * scale;
+    input.analog = mag > dead;
+    if (mag > 0.92) input.keys.add("shift"); else input.keys.delete("shift");
   };
   const onJoy = (e: React.PointerEvent) => {
     const r = joyRef.current!.getBoundingClientRect();
@@ -34,24 +38,40 @@ function TouchControls() {
     const y = Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / (r.height / 2)));
     setJoy({ x, y }); setKeys(x, y);
   };
-  const endJoy = () => { setJoy(null); setKeys(0, 0); input.keys.delete("shift"); };
-  const press = (fn: () => void) => (e: React.PointerEvent) => { e.preventDefault(); fn(); };
+  const endJoy = () => { setJoy(null); setKeys(0, 0); input.analog = false; input.keys.delete("shift"); };
+  const press = (fn: () => void) => (e: React.PointerEvent) => { e.preventDefault(); unlockAudio(); fn(); };
   const g = () => useGame.getState();
+  const camDrag = useRef<{ id: number; x: number; y: number } | null>(null);
   return (
     <div className="touch-controls" aria-label="Controles táctiles">
+      <div className="camera-drag" aria-label="Arrastra para girar la cámara"
+        onPointerDown={e => { unlockAudio(); camDrag.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
+        onPointerMove={e => {
+          const d = camDrag.current;
+          if (!d || d.id !== e.pointerId) return;
+          camState.yaw -= (e.clientX - d.x) * 0.006;
+          camState.pitch = Math.max(-0.1, Math.min(0.95, camState.pitch + (e.clientY - d.y) * 0.004));
+          input.lastCameraInput = runtime.clock;
+          camDrag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        }}
+        onPointerUp={() => { camDrag.current = null; }}
+        onPointerCancel={() => { camDrag.current = null; }} />
       <div ref={joyRef} className="joystick" onPointerDown={e => { (e.target as HTMLElement).setPointerCapture(e.pointerId); onJoy(e); }}
         onPointerMove={e => joy && onJoy(e)} onPointerUp={endJoy} onPointerCancel={endJoy}>
         <div className="joystick-knob" style={{ transform: `translate(${(joy?.x ?? 0) * 30}px, ${(joy?.y ?? 0) * 30}px)` }} />
       </div>
       <div className="touch-buttons">
-        <button onPointerDown={press(() => { camState.yaw += 0.45; })} aria-label="Girar cámara izquierda">◀</button>
-        <button onPointerDown={press(() => { camState.yaw -= 0.45; })} aria-label="Girar cámara derecha">▶</button>
+        <button onPointerDown={press(() => { camState.yaw += 0.45; input.lastCameraInput = runtime.clock; })} aria-label="Girar cámara izquierda">◀</button>
+        <button onPointerDown={press(() => { camState.yaw -= 0.45; input.lastCameraInput = runtime.clock; })} aria-label="Girar cámara derecha">▶</button>
         {nearby.npcId && !inVehicle && <button onPointerDown={press(() => talkTo(nearby.npcId!))}>💬 F</button>}
         {nearby.vehicleId || inVehicle ? <button onPointerDown={press(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "e" })))}>🚗 E</button> : null}
         {nearby.businessId && !inVehicle && <button onPointerDown={press(() => g().buyBusiness(nearby.businessId!))}>🏢 B</button>}
         {nearby.businessId && !inVehicle && <button onPointerDown={press(() => g().upgradeBusiness(nearby.businessId!))}>⬆️ U</button>}
-        <button onPointerDown={press(() => { input.attackHeld = true; input.attackPressed = true; })} onPointerUp={() => { input.attackHeld = false; }} aria-label="Atacar">👊</button>
-        <button onPointerDown={press(() => input.keys.add(" "))} onPointerUp={() => input.keys.delete(" ")} aria-label="Saltar">⬆</button>
+        <button onPointerDown={press(() => { input.attackHeld = true; input.attackPressed = true; })}
+          onPointerUp={() => { input.attackHeld = false; }} onPointerCancel={() => { input.attackHeld = false; }} aria-label="Atacar">👊</button>
+        <button onPointerDown={press(() => input.keys.add(" "))}
+          onPointerUp={() => input.keys.delete(" ")} onPointerCancel={() => input.keys.delete(" ")}
+          aria-label={inVehicle ? "Freno de mano" : "Saltar"}>{inVehicle ? "🛑" : "⬆"}</button>
       </div>
     </div>
   );
@@ -70,6 +90,7 @@ export default function IdleLayer() {
   const idle = useIdle(s => s.idle);
   const offline = useIdle(s => s.offline);
   const [open, setOpen] = useState(false);
+  useEffect(() => { runtime.idlePanelOpen = open; return () => { runtime.idlePanelOpen = false; }; }, [open]);
   const [tab, setTab] = useState<Tab>("negocios");
   const [amount, setAmount] = useState<1 | 10 | 100>(1);
   const [event, setEvent] = useState<typeof EVENTS[number] | null>(null);

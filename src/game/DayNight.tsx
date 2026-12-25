@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { useGame } from "../lib/gameStore";
 import { nightFactor } from "../lib/city";
 import { runtime } from "../lib/world";
+import { QUALITY } from "./visuals";
 
 const HOUR_SECONDS = 50; // 1 hora de juego = 50 s reales (día completo = 20 min)
 
@@ -20,7 +21,7 @@ export function DayNightSystem() {
   const hemi = useRef<THREE.HemisphereLight>(null!);
   const sky = useRef<any>(null);
   const stars = useRef<THREE.Points>(null!);
-  const { scene } = useThree();
+  const { scene, gl } = useThree();
   const sunDir = useRef(new THREE.Vector3());
   const fogColor = useRef(new THREE.Color());
 
@@ -53,7 +54,12 @@ export function DayNightSystem() {
       }
     }
     // night floor keeps streets readable where no street lamp reaches
-    if (hemi.current) hemi.current.intensity = 0.32 + (1 - n) * 0.53;
+    if (hemi.current) {
+      hemi.current.intensity = 0.3 + (1 - n) * 0.55 - runtime.wet * 0.08;
+      hemi.current.color.set("#cfe3ff").lerp(new THREE.Color("#5a6f9e"), n);
+      hemi.current.groundColor.set("#4a4036").lerp(new THREE.Color("#14161f"), n);
+    }
+    gl.toneMappingExposure = 1.14 - n * 0.08 - runtime.wet * 0.05;
     if (sky.current?.material) {
       sky.current.material.uniforms.sunPosition.value.copy(sunDir.current).multiplyScalar(1000);
     }
@@ -64,6 +70,8 @@ export function DayNightSystem() {
       const dusk = Math.max(0, 1 - Math.abs(elev) * 5);
       fogColor.current.copy(DAY_FOG).lerp(DUSK_FOG, dusk * (1 - n)).lerp(NIGHT_FOG, n);
       (scene.fog as THREE.Fog).color.copy(fogColor.current);
+      (scene.fog as THREE.Fog).near = 55 - runtime.wet * 25;
+      (scene.fog as THREE.Fog).far = QUALITY.fogFar - runtime.wet * 110;
       scene.background = fogColor.current;
     }
   });
@@ -75,20 +83,21 @@ export function DayNightSystem() {
         ref={sun}
         castShadow
         intensity={2.5}
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[QUALITY.shadowMap, QUALITY.shadowMap]}
+        shadow-radius={QUALITY.shadowRadius}
         shadow-camera-near={1}
         shadow-camera-far={300}
-        shadow-camera-left={-70}
-        shadow-camera-right={70}
-        shadow-camera-top={70}
-        shadow-camera-bottom={-70}
+        shadow-camera-left={-58}
+        shadow-camera-right={58}
+        shadow-camera-top={58}
+        shadow-camera-bottom={-58}
         shadow-bias={-0.0008}
         shadow-normalBias={0.06}
       />
       <Sky ref={sky} distance={500} turbidity={6} rayleigh={1.2} mieCoefficient={0.006} mieDirectionalG={0.85} />
-      <Stars ref={stars as any} radius={300} depth={60} count={3000} factor={4} fade speed={0.5} />
+      <Stars ref={stars as any} radius={300} depth={60} count={QUALITY.stars} factor={4} fade speed={0.5} />
       {/* Studio-style reflections for car paint and glass, generated offline (no HDR download) */}
-      <Environment resolution={256} frames={1}>
+      <Environment resolution={QUALITY.environmentResolution} frames={1}>
         <Lightformer form="rect" intensity={2} color="#dfefff" position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[40, 40, 1]} />
         <Lightformer form="rect" intensity={1.2} color="#ffffff" position={[-15, 3, 0]} rotation-y={Math.PI / 2} scale={[30, 4, 1]} />
         <Lightformer form="rect" intensity={1.2} color="#fff2df" position={[15, 3, 0]} rotation-y={-Math.PI / 2} scale={[30, 4, 1]} />
@@ -98,7 +107,7 @@ export function DayNightSystem() {
           <meshBasicMaterial color="#59626e" side={THREE.BackSide} />
         </mesh>
       </Environment>
-      <fog attach="fog" args={["#b9cde0", 60, 330]} />
+      <fog attach="fog" args={["#b9cde0", 55, QUALITY.fogFar]} />
     </>
   );
 }

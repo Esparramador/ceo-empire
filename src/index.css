@@ -224,8 +224,10 @@ kbd { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.2
 .door-card div{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
 .door-card button{min-height:42px;border-radius:999px;border:1px solid #f5c542;background:rgba(245,197,66,.16);color:#f5c542;font-weight:900;padding:8px 13px;cursor:pointer}
 .touch-controls{display:none}
+.camera-drag{display:none}
 @media(pointer:coarse){
   .touch-controls{display:block}
+  .camera-drag{display:block;position:fixed;right:0;top:18%;width:52vw;height:58vh;z-index:12;touch-action:none}
   .joystick{position:fixed;left:18px;bottom:150px;z-index:28;width:118px;height:118px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(8,12,20,.45);touch-action:none;display:grid;place-items:center}
   .joystick-knob{width:52px;height:52px;border-radius:50%;background:rgba(245,197,66,.85);box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none}
   .touch-buttons{position:fixed;right:14px;bottom:150px;z-index:28;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
@@ -237,4 +239,10 @@ kbd { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.2
   .notifications{bottom:286px;max-width:70vw}
   .idle-panel{width:100vw}
   .idle-stats{grid-template-columns:repeat(2,1fr)}
+}
+
+@media(pointer:coarse){
+  .minimap{width:112px;height:112px;bottom:92px;right:14px}
+  .touch-buttons{bottom:222px}
+  .joystick{bottom:150px}
 }

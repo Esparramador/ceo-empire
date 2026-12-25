@@ -30,13 +30,18 @@ export function damageNpc(npc: NpcRuntime, amount: number, source: "player" | "v
   if (knockFrom) {
     const dx = npc.pos.x - knockFrom.x, dz = npc.pos.z - knockFrom.z;
     const d = Math.hypot(dx, dz) || 1;
-    npc.pos.x += (dx / d) * 0.6; npc.pos.z += (dz / d) * 0.6;
+    const force = source === "vehicle" ? 9 : 4.2;
+    npc.knockX += (dx / d) * force;
+    npc.knockZ += (dz / d) * force;
+    npc.stagger = Math.max(npc.stagger, source === "vehicle" ? 0.55 : 0.32);
   }
-  if (cfg && (cfg.type === "neutral" || cfg.type === "friendly")) {
-    if (npc.hp > 0) {
-      npc.state = "flee"; npc.stateTimer = 6;
-      if (source === "player") { store.addKarma(-2); store.addWanted(1); }
-    }
+  const isCivil = cfg && (cfg.type === "neutral" || cfg.type === "friendly");
+  const isPoliceNpc = !cfg && npc.id.startsWith("police");
+  if (isCivil || isPoliceNpc) {
+    if (npc.hp > 0 && isCivil) { npc.state = "flee"; npc.stateTimer = 6; }
+    // consecuencias también si muere de un golpe o es atropello
+    store.addKarma(isPoliceNpc ? -5 : -2);
+    store.addWanted(isPoliceNpc ? 2 : 1);
   }
   if (npc.hp <= 0) {
     npc.state = "dead";

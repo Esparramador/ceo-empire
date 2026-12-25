@@ -35,10 +35,10 @@ CHARACTERS = {
 
 
 def mats(spec):
-    m = {k: lib.material(f"{k}_{spec[k]}", spec[k], roughness=0.65) for k in ("skin", "suit", "shirt", "pants", "shoes") if spec.get(k)}
-    m["skin"] = lib.material(f"skin_{spec['skin']}", spec["skin"], roughness=0.55)
+    m = {k: lib.material(f"{k}_{spec[k]}", spec[k], roughness=0.82) for k in ("skin", "suit", "shirt", "pants", "shoes") if spec.get(k)}
+    m["skin"] = lib.material(f"skin_{spec['skin']}", spec["skin"], roughness=0.58)
     if spec.get("hair"):
-        m["hair"] = lib.material(f"hair_{spec['hair']}", spec["hair"], roughness=0.8)
+        m["hair"] = lib.material(f"hair_{spec['hair']}", spec["hair"], roughness=0.82)
     if spec.get("tie"):
         m["tie"] = lib.material(f"tie_{spec['tie']}", spec["tie"], roughness=0.4)
     m["eye"] = lib.material("eye", "#101010", roughness=0.2)

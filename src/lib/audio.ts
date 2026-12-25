@@ -5,6 +5,7 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let muted = false;
 let engineOsc: OscillatorNode | null = null;
+let engineSub: OscillatorNode | null = null;
 let engineGain: GainNode | null = null;
 let engineFilter: BiquadFilterNode | null = null;
 
@@ -16,7 +17,10 @@ function ensure(): AudioContext | null {
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.5;
-    master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.knee.value = 18; comp.ratio.value = 8;
+    comp.attack.value = 0.003; comp.release.value = 0.18;
+    master.connect(comp); comp.connect(ctx.destination);
   }
   if (ctx.state === "suspended") void ctx.resume();
   return ctx;
@@ -45,21 +49,24 @@ function tone(freq: number, dur: number, type: OscillatorType = "sine", vol = 0.
   o.start(t0); o.stop(t0 + dur + 0.05);
 }
 
+let noiseBuf: AudioBuffer | null = null;
 function noise(dur: number, vol = 0.3, filterFreq = 1200, type: BiquadFilterType = "lowpass") {
   const c = ensure(); if (!c || !master) return;
-  const len = Math.floor(c.sampleRate * dur);
-  const buf = c.createBuffer(1, len, c.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  if (!noiseBuf) {
+    noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
   const src = c.createBufferSource();
-  src.buffer = buf;
+  src.buffer = noiseBuf;
+  src.loop = true;
   const f = c.createBiquadFilter();
   f.type = type; f.frequency.value = filterFreq;
   const g = c.createGain();
   g.gain.setValueAtTime(vol, c.currentTime);
   g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
   src.connect(f); f.connect(g); g.connect(master);
-  src.start();
+  src.start(0, Math.random() * 0.5); src.stop(c.currentTime + dur + 0.05);
 }
 
 export const sfx = {
@@ -84,6 +91,13 @@ export const sfx = {
   carExit: () => { tone(400, 0.15, "sawtooth", 0.12, 150); },
   crash: () => { noise(0.3, 0.4, 600); tone(90, 0.25, "sine", 0.3, 30); },
   error: () => { tone(200, 0.12, "square", 0.1); tone(160, 0.18, "square", 0.1, undefined, 0.12); },
+  honk: () => { tone(392, 0.28, "square", 0.1); tone(494, 0.28, "square", 0.08); },
+  step: (sprint = false) => noise(0.055, sprint ? 0.1 : 0.055, sprint ? 900 : 650),
+  land: () => { noise(0.12, 0.22, 420); tone(95, 0.1, "sine", 0.16, 55); },
+  skid: () => noise(0.22, 0.1, 2400, "bandpass"),
+  collect: () => { tone(1175, 0.09, "triangle", 0.16); tone(1568, 0.12, "triangle", 0.16, undefined, 0.07); tone(2093, 0.2, "sine", 0.12, undefined, 0.15); noise(0.1, 0.04, 7000, "highpass"); },
+  buy: () => { tone(784, 0.1, "triangle", 0.16); tone(1046, 0.16, "triangle", 0.16, undefined, 0.08); },
+  manager: () => { [880, 1175, 1568].forEach((f, i) => tone(f, 0.14, "sine", 0.13, undefined, i * 0.09)); },
   victory: () => { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone(f, 0.3, "triangle", 0.2, undefined, i * 0.15)); },
   death: () => { tone(400, 0.6, "sawtooth", 0.2, 60); noise(0.6, 0.2, 300); },
 };
@@ -100,21 +114,26 @@ export const engine = {
     engineGain = c.createGain();
     engineGain.gain.value = 0.0001;
     engineOsc.connect(engineFilter); engineFilter.connect(engineGain); engineGain.connect(master);
-    engineOsc.start();
+    engineSub = c.createOscillator();
+    engineSub.type = "triangle";
+    engineSub.frequency.value = 30;
+    engineSub.connect(engineFilter);
+    engineOsc.start(); engineSub.start();
     engineGain.gain.exponentialRampToValueAtTime(0.08, c.currentTime + 0.3);
   },
   update(speedRatio: number) {
     if (!engineOsc || !ctx || !engineGain || !engineFilter) return;
     const r = Math.max(0, Math.min(1, speedRatio));
     engineOsc.frequency.setTargetAtTime(55 + r * 160, ctx.currentTime, 0.08);
+    engineSub?.frequency.setTargetAtTime(27 + r * 80, ctx.currentTime, 0.08);
     engineFilter.frequency.setTargetAtTime(350 + r * 900, ctx.currentTime, 0.08);
     engineGain.gain.setTargetAtTime(0.05 + r * 0.06, ctx.currentTime, 0.1);
   },
   stop() {
     if (!engineOsc || !ctx || !engineGain) return;
-    const o = engineOsc; const g = engineGain;
+    const o = engineOsc; const sub = engineSub; const g = engineGain;
     g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.1);
-    setTimeout(() => { try { o.stop(); } catch { /* ya parado */ } }, 400);
-    engineOsc = null; engineGain = null; engineFilter = null;
+    setTimeout(() => { try { o.stop(); sub?.stop(); } catch { /* ya parado */ } }, 400);
+    engineOsc = null; engineSub = null; engineGain = null; engineFilter = null;
   },
 };

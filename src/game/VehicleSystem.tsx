@@ -14,6 +14,8 @@ import { groundHeight, resolveCollision } from "../lib/city";
 import { runtime, input, camera as camState, dist2D, lerpAngle, type VehicleRuntime } from "../lib/world";
 import { sfx, engine } from "../lib/audio";
 import { allNpcs, damageNpc } from "./npcLogic";
+import { QUALITY, enhanceObject } from "./visuals";
+import { spawnEffect } from "./Effects";
 
 const MAX_STEER = 0.6;
 
@@ -50,7 +52,7 @@ function Car({ cfg }: { cfg: VehicleConfig }) {
   const headlight = useRef<THREE.SpotLight>(null!);
 
   const { obj, wheels, body, lights, extras, roofY } = useMemo(() => {
-    const obj = scene.clone(true);
+    const obj = enhanceObject(scene.clone(true));
     const lights: { head: THREE.MeshStandardMaterial[]; tail: THREE.MeshStandardMaterial[] } = { head: [], tail: [] };
     obj.traverse(o => {
       const m = o as THREE.Mesh;
@@ -102,8 +104,10 @@ function Car({ cfg }: { cfg: VehicleConfig }) {
       w.rotation.x = s.wheelSpin;
       if (w.name.startsWith("wheel_F")) w.rotation.y = s.steer;
     }
-    body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, -s.steer * s.speed * 0.004, 0.1);
-    body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, s.braking ? 0.015 : 0, 0.1);
+    const k = 0.12;
+    body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, THREE.MathUtils.clamp(-s.steer * s.speed * 0.006 - s.drift * 0.01, -0.09, 0.09), k);
+    body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, s.braking ? 0.022 : -s.throttle * 0.014, k);
+    body.position.y = Math.sin(runtime.clock * 22 + cfg.pos[0]) * 0.008 * Math.min(1, Math.abs(s.speed) / 18);
 
     const night = runtime.night;
     const active = runtime.player.inVehicleId === cfg.id || (cfg.ai && runtime.chase.active);
@@ -117,6 +121,12 @@ function Car({ cfg }: { cfg: VehicleConfig }) {
       <primitive object={obj} />
       {cfg.roof && <RoofExtra kind={cfg.roof} height={roofY} />}
       <spotLight ref={headlight} position={[0, 0.8, 2.2]} angle={0.55} penumbra={0.6} distance={45} decay={1.4} color="#fff1d6" intensity={0} />
+      {QUALITY.tier !== "low" && [-0.62, 0.62].map(x => (
+        <mesh key={x} position={[x, 0.62, 7.4]} rotation={[Math.PI / 2 + 0.06, 0, 0]} visible={runtime.night > 0.25}>
+          <coneGeometry args={[1.7, 10.5, 18, 1, true]} />
+          <meshBasicMaterial color="#ffe9b8" transparent opacity={0.055 + runtime.wet * 0.05} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -139,12 +149,15 @@ function collideCar(s: VehicleRuntime): boolean {
 
 export function VehicleSystem() {
   const lastCrash = useRef(0);
+  const runOverAt = useRef<Record<string, number>>({});
+  const skidAcc = useRef(0);
 
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
     const store = useGame.getState();
     const k = input.keys;
-    const playing = store.phase === "playing" && !isUiBlocking(store);
+    const playing = store.phase === "playing" && !isUiBlocking(store) && !runtime.idlePanelOpen;
+    if (!playing) { engine.stop(); return; }
 
     for (const cfg of VEHICLE_CONFIGS) {
       const s = runtime.vehicles[cfg.id];
@@ -173,14 +186,20 @@ export function VehicleSystem() {
         if (dp < 6.5) {
           runtime.chase.contact += delta;
           const pv = p.inVehicleId ? runtime.vehicles[p.inVehicleId] : null;
-          if (pv && Math.abs(pv.speed) > 8 && dp < 3.6) runtime.chase.contact += 1.5;
+          if (pv && Math.abs(pv.speed) > 8 && dp < 3.6) runtime.chase.contact += delta * 1.6;
+          if (Math.random() < delta * 8) spawnEffect("sparks", s.pos.clone().setY(0.7), "#ffd9a0", 6, 0.8);
+        } else {
+          runtime.chase.contact = Math.max(0, runtime.chase.contact - delta * 0.45);
         }
         if (runtime.chase.contact >= 2.5) { runtime.chase.active = false; runtime.chase.caught = true; s.speed = 0; }
       } else {
         // --- input ---------------------------------------------------------------
         const on = driving && playing;
-        const throttle = on ? (k.has("w") || k.has("arrowup") ? 1 : 0) - (k.has("s") || k.has("arrowdown") ? 1 : 0) : 0;
-        const steerIn = on ? (k.has("a") || k.has("arrowleft") ? 1 : 0) - (k.has("d") || k.has("arrowright") ? 1 : 0) : 0;
+        const throttle = on ? (input.analog ? THREE.MathUtils.clamp(-input.moveY, -1, 1)
+          : (k.has("w") || k.has("arrowup") ? 1 : 0) - (k.has("s") || k.has("arrowdown") ? 1 : 0)) : 0;
+        const steerIn = on ? (input.analog ? THREE.MathUtils.clamp(-input.moveX, -1, 1)
+          : (k.has("a") || k.has("arrowleft") ? 1 : 0) - (k.has("d") || k.has("arrowright") ? 1 : 0)) : 0;
+        s.throttle = throttle;
         const handbrake = on && k.has(" ");
 
         // --- longitudinal --------------------------------------------------------
@@ -206,30 +225,77 @@ export function VehicleSystem() {
         s.steer = THREE.MathUtils.lerp(s.steer, steerIn * lock, Math.min(1, delta * 6));
         s.heading += (s.speed * Math.tan(s.steer)) / s.wheelbase * (handbrake ? 1.6 : 1) * delta;
 
-        if (Math.abs(s.speed) > 0.01) {
+        // velocidad vectorial con agarre lateral: freno de mano = derrape real
+        {
+          const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+          const rx = fz, rz = -fx;
+          let fwd = s.velX * fx + s.velZ * fz;
+          let lat = s.velX * rx + s.velZ * rz;
+          // la velocidad escalar manda en longitudinal; el lateral decae por grip
+          fwd = s.speed;
+          const grip = handbrake ? 1.6 : 9;
+          lat *= Math.exp(-delta * grip);
+          s.drift = lat;
+          s.velX = fx * fwd + rx * lat;
+          s.velZ = fz * fwd + rz * lat;
+        }
+        if (Math.hypot(s.velX, s.velZ) > 0.01) {
           const before = s.pos.clone();
-          s.pos.x += Math.sin(s.heading) * s.speed * delta;
-          s.pos.z += Math.cos(s.heading) * s.speed * delta;
-          if (collideCar(s)) {
-            // a real crash hurts the driver and shakes the camera
-            if (driving && Math.abs(s.speed) > 7 && runtime.clock - lastCrash.current > 0.5) {
+          const steps = Math.max(1, Math.min(4, Math.ceil(Math.hypot(s.velX, s.velZ) * delta / 0.7)));
+          let hit = false;
+          for (let i = 0; i < steps; i++) {
+            s.pos.x += (s.velX * delta) / steps;
+            s.pos.z += (s.velZ * delta) / steps;
+            if (collideCar(s)) { hit = true; break; }
+          }
+          if (hit) {
+            const impact = Math.abs(s.speed);
+            spawnEffect("sparks", s.pos.clone().setY(0.65), "#ffd9a0", impact > 10 ? 26 : 10, 1);
+            if (driving && impact > 7 && runtime.clock - lastCrash.current > 0.5) {
               lastCrash.current = runtime.clock;
               sfx.crash();
               camState.shake = 0.4;
-              store.takeDamage(Math.min(15, Math.abs(s.speed) * 0.35), "crash");
+              store.takeDamage(Math.min(15, impact * 0.35), "crash");
+              if (navigator.vibrate) navigator.vibrate(60);
+            } else if (driving && impact > 2.5 && runtime.clock - lastCrash.current > 0.5) {
+              lastCrash.current = runtime.clock;
+              sfx.punch();
+              camState.shake = Math.max(camState.shake, 0.14);
             }
-            s.speed *= -0.25;
+            // rozadura desliza; frontal fuerte rebota poco
+            s.speed *= impact > 16 ? -0.12 : 0.38;
+            s.velX *= 0.35; s.velZ *= 0.35;
           }
           if (driving) runtime.player.distanceTravelled += dist2D(before, s.pos);
 
-          // Atropellos
+          // humo + sonido de derrape
+          if (driving && Math.abs(s.drift) > 3.2 && Math.abs(s.speed) > 7) {
+            skidAcc.current += delta;
+            if (skidAcc.current > 0.05) {
+              skidAcc.current = 0;
+              const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+              spawnEffect("smoke", s.pos.clone().add(new THREE.Vector3(-fx * 1.7, 0.25, -fz * 1.7)), "#cccccc", 5, 0.7);
+              if (Math.random() < 0.35) sfx.skid();
+            }
+          }
+
+          // Atropellos: cápsula orientada + cooldown por NPC
           if (driving && Math.abs(s.speed) > 4) {
+            const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
+            const half = Math.max(0, s.length / 2 - s.width / 2);
             for (const n of allNpcs()) {
               if (n.state === "dead") continue;
-              if (dist2D(n.pos, s.pos) < s.width * 0.85) {
+              if (runtime.clock - (runOverAt.current[n.id] ?? -9) < 1.2) continue;
+              const relX = n.pos.x - s.pos.x, relZ = n.pos.z - s.pos.z;
+              const along = THREE.MathUtils.clamp(relX * fx + relZ * fz, -half, half);
+              const cx = s.pos.x + fx * along, cz = s.pos.z + fz * along;
+              if (Math.hypot(n.pos.x - cx, n.pos.z - cz) < s.width / 2 + 0.35) {
+                runOverAt.current[n.id] = runtime.clock;
                 damageNpc(n, Math.abs(s.speed) * 3.2, "vehicle", s.pos);
+                spawnEffect("hit", n.pos.clone().setY(1), "#ff5040", 14, 1);
                 sfx.punch();
-                s.speed *= 0.7;
+                s.speed *= 0.82;
+                camState.shake = Math.max(camState.shake, 0.2);
               }
             }
           }
@@ -239,10 +305,10 @@ export function VehicleSystem() {
           store.setVehicleSpeed(Math.abs(s.speed) * 3.6);
         }
       }
-      s.pos.y = THREE.MathUtils.lerp(s.pos.y, groundHeight(s.pos.x, s.pos.z), 0.3);
+      s.pos.y = THREE.MathUtils.lerp(s.pos.y, groundHeight(s.pos.x, s.pos.z), 1 - Math.exp(-delta * 14));
       s.wheelSpin += (s.speed * delta) / s.wheelRadius;
     }
-  });
+  }, -3);
 
   return (
     <>

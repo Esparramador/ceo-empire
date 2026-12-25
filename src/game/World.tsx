@@ -15,6 +15,7 @@ import { CITY, groundHeight, type PropInstance } from "../lib/city";
 import { runtime } from "../lib/world";
 import { textTexture } from "../lib/textures";
 import { KitModel } from "./KitModel";
+import { QUALITY, enhanceObject } from "./visuals";
 
 const CURB = CITY.curbHeight;
 
@@ -42,24 +43,8 @@ function useNightMaterials(root: THREE.Object3D) {
 
 function City() {
   const { scene } = useGLTF(CITY_MODEL);
+  useMemo(() => { enhanceObject(scene); }, [scene]);
   const night = useNightMaterials(scene);
-  useMemo(() => {
-    scene.traverse(o => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      m.receiveShadow = true;
-      m.castShadow = true;
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
-        const std = mat as THREE.MeshStandardMaterial;
-        if (std.map) std.map.anisotropy = 8;
-        if (mat.name.startsWith("paint_")) {
-          // road markings sit a hair above the asphalt
-          std.polygonOffset = true;
-          std.polygonOffsetFactor = -2;
-        }
-      }
-    });
-  }, [scene]);
 
   useFrame(() => {
     const n = runtime.night;
@@ -80,6 +65,7 @@ const CAMERA_OCCLUDERS: Record<string, { radius: number; near: number; top: numb
 
 function InstancedProp({ id, items, shadows = true }: { id: string; items: PropInstance[]; shadows?: boolean }) {
   const { scene } = useGLTF(propModel(id));
+  useMemo(() => { enhanceObject(scene); }, [scene]);
   const night = useNightMaterials(scene);
   const meshes = useMemo(() => {
     scene.updateMatrixWorld(true);
@@ -154,7 +140,7 @@ function InstancedProp({ id, items, shadows = true }: { id: string; items: PropI
  * Real lights only for the few street lamps closest to the player — the rest
  * glow through their emissive bulbs. Keeps the shader light count fixed.
  */
-function StreetLightPool({ count = 6 }: { count?: number }) {
+function StreetLightPool({ count = QUALITY.streetLights }: { count?: number }) {
   const lights = useRef<(THREE.PointLight | null)[]>([]);
   const lamps = useMemo(() => CITY.props.streetlight.map(([x, z, rot]) =>
     new THREE.Vector3(x + Math.sin(rot) * 2.1, 7.2, z + Math.cos(rot) * 2.1)), []);
@@ -169,7 +155,7 @@ function StreetLightPool({ count = 6 }: { count?: number }) {
       const nearest = [...lamps].sort((a, b) => a.distanceToSquared(p) - b.distanceToSquared(p)).slice(0, count);
       nearest.forEach((v, i) => lights.current[i]?.position.copy(v));
     }
-    for (const l of lights.current) if (l) l.intensity = n * 40;
+    for (const l of lights.current) if (l) l.intensity = n * (42 + runtime.wet * 22);
   });
 
   return (
@@ -248,8 +234,18 @@ function BusinessMarker({ id }: { id: string }) {
 
 function HQ() {
   const { x, z, h, entrance } = PLACES.hq;
+  const ring = useRef<THREE.Mesh>(null!);
+  useFrame(({ clock }) => { if (ring.current) { ring.current.rotation.z = clock.elapsedTime * 0.35; ring.current.position.y = h + 12 + Math.sin(clock.elapsedTime * 0.8) * 0.8; } });
   return (
     <group>
+      <mesh ref={ring} position={[x, h + 12, z]} rotation={[Math.PI / 2.4, 0, 0]}>
+        <torusGeometry args={[7, 0.22, 10, 48]} />
+        <meshStandardMaterial color="#f5c542" emissive="#f5c542" emissiveIntensity={1.6} metalness={1} roughness={0.18} />
+      </mesh>
+      <mesh position={[x, h / 2, z]}>
+        <cylinderGeometry args={[0.22, 0.7, h, 10, 1, true]} />
+        <meshBasicMaterial color="#f5c542" transparent opacity={0.13} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
+      </mesh>
       <Sign text="SHOPY HQ" position={[x, h + 20, z]} color="#ffd700" icon="🏢" scale={2.6} />
       <Sign text="Shopy Crafter · Sede central" position={[entrance[0], 7, entrance[2] - 1.5]} color="#7fd1ff" scale={1.1} />
     </group>
@@ -450,12 +446,18 @@ function ClubDiamante() {
   const { facade, terrace, stage, bar, dj } = PLACES.club;
   const neonLights = useRef<THREE.PointLight[]>([]);
   const ball = useRef<THREE.Mesh>(null!);
+  const lasers = useRef<THREE.Group>(null!);
   const strip = useNeon(10);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     const on = 0.35 + runtime.night * 0.65;
     neonLights.current.forEach((l, i) => { if (l) l.intensity = on * (12 + Math.sin(t * 3 + i * 1.7) * 6); });
     if (ball.current) ball.current.rotation.y = t * 0.8;
+    if (lasers.current) {
+      lasers.current.rotation.y = t * 0.55;
+      lasers.current.visible = runtime.night > 0.25;
+      lasers.current.children.forEach((c, i) => { c.rotation.z = 0.65 + Math.sin(t * 1.7 + i * 2.1) * 0.28; });
+    }
   });
   const front = facade.z - facade.d / 2;  // street-facing wall of the club building
   const t0 = terrace.z - terrace.d / 2;   // terrace entrance (south)
@@ -532,6 +534,15 @@ function ClubDiamante() {
         <icosahedronGeometry args={[0.55, 1]} />
         <meshStandardMaterial color="#ffffff" metalness={1} roughness={0.05} flatShading />
       </mesh>
+      {/* haces láser nocturnos sobre la terraza */}
+      <group ref={lasers} position={[stage[0], 5.2, stage[2]]}>
+        {["#ff2d95", "#28e0ff", "#a13cff"].map((c, i) => (
+          <mesh key={c} rotation={[0, (i / 3) * Math.PI * 2, 0.7]} position={[0, 4.5, 0]}>
+            <coneGeometry args={[1.5, 11, 16, 1, true]} />
+            <meshBasicMaterial color={c} transparent opacity={0.13} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
+          </mesh>
+        ))}
+      </group>
       {/* bar and DJ booth (their footprints collide) */}
       <mesh position={[bar[0], 0.6, bar[2]]} castShadow><boxGeometry args={[5, 1.2, 2]} /><meshStandardMaterial color="#2a1a2a" /></mesh>
       <mesh position={[bar[0], 1.25, bar[2]]}><boxGeometry args={[5.1, 0.1, 2.1]} />{strip(5, "#28e0ff")}</mesh>
@@ -589,7 +600,7 @@ export function World() {
     <group>
       <City />
       {Object.entries(CITY.props).map(([id, items]) =>
-        items.length ? <InstancedProp key={id} id={id} items={items} shadows={id !== "hydrant" && id !== "trash_bin"} /> : null,
+        items.length ? <InstancedProp key={id} id={id} items={items} shadows={id !== "hydrant" && id !== "trash_bin" && !(QUALITY.tier === "low" && ["bench", "planter", "traffic_light"].includes(id))} /> : null,
       )}
       <StreetLightPool />
       {BUSINESSES.map(b => <BusinessMarker key={b.id} id={b.id} />)}

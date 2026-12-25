@@ -15,6 +15,7 @@ import { sfx, engine, unlockAudio } from "../lib/audio";
 import { Character, makeAnim } from "./Characters";
 import { talkTo } from "./interactions";
 import { allNpcs, damageNpc, npcConfig } from "./npcLogic";
+import { spawnEffect, spawnTracer } from "./Effects";
 
 const WALK = 7.5;
 const SPRINT_MUL = 1.8;
@@ -29,12 +30,20 @@ export function Player() {
   const ch = useMemo(() => characterByKey(selectedCharacter), [selectedCharacter]);
   const anim = useMemo(() => makeAnim(), []);
   const group = useRef<THREE.Group>(null!);
-  const { camera, gl } = useThree();
+  const { camera, gl, size } = useThree();
   const incomeAcc = useRef(0);
   const regenAcc = useRef(0);
   const saveAcc = useRef(0);
   const playAcc = useRef(0);
   const lastMouseMove = useRef(-10);
+  const moveVel = useRef(new THREE.Vector2());
+  const coyote = useRef(0);
+  const jumpBuffer = useRef(0);
+  const spaceWas = useRef(false);
+  const wasGround = useRef(true);
+  const fallSpeed = useRef(0);
+  const stepAcc = useRef(0);
+  const landDip = useRef(0);
   const tmp = useMemo(() => ({ dir: new THREE.Vector3(), camPos: new THREE.Vector3(), target: new THREE.Vector3() }), []);
   const cam = useMemo(() => ({ pivot: new THREE.Vector3(1e6, 0, 0), look: new THREE.Vector3(), boom: 6 }), []);
 
@@ -42,7 +51,9 @@ export function Player() {
   useEffect(() => {
     const canvas = gl.domElement;
     const onKeyDown = (e: KeyboardEvent) => {
-      const k = e.key.toLowerCase();
+      const codeMap: Record<string, string> = { Space: " ", Tab: "tab", Escape: "escape", ShiftLeft: "shift", ShiftRight: "shift" };
+      const k = codeMap[e.code] ?? (e.code.startsWith("Key") ? e.code.slice(3).toLowerCase()
+        : e.code.startsWith("Digit") ? e.code.slice(5) : e.key.toLowerCase());
       const s = useGame.getState();
       if (["tab", " "].includes(k)) e.preventDefault();
       if (e.repeat) return;
@@ -78,19 +89,27 @@ export function Player() {
 
       if (k === "e") {
         if (p.inVehicleId) {
-          // Salir del vehículo
           const v = runtime.vehicles[p.inVehicleId];
-          const side = new THREE.Vector3(Math.cos(v.heading), 0, -Math.sin(v.heading)).multiplyScalar(2.4);
-          p.pos.copy(v.pos).add(side);
-          resolveCircle(p.pos, RADIUS);
+          if (Math.abs(v.speed) > 9) { s.notify("⚠️ Demasiado rápido para salir. Frena primero.", "warning"); return; }
+          const hurt = Math.abs(v.speed) > 4;
+          // lateral libre: prueba izquierda y derecha
+          const left = new THREE.Vector3(Math.cos(v.heading), 0, -Math.sin(v.heading)).multiplyScalar(2.4);
+          const a = v.pos.clone().add(left); resolveCircle(a, RADIUS, v.id);
+          const b = v.pos.clone().sub(left); resolveCircle(b, RADIUS, v.id);
+          p.pos.copy(a.distanceTo(v.pos) >= b.distanceTo(v.pos) ? a : b);
           p.pos.y = groundHeight(p.pos.x, p.pos.z);
           p.onGround = true;
           p.inVehicleId = null;
-          v.speed = 0;
+          v.speed *= 0.25; v.velX *= 0.25; v.velZ *= 0.25;
           s.setInVehicle(false);
           engine.stop();
           sfx.carExit();
+          if (hurt) { s.takeDamage(6, "crash"); s.notify("💥 Salida en marcha: te has hecho daño.", "warning"); }
         } else if (s.nearby.vehicleId) {
+          const nearV = runtime.vehicles[s.nearby.vehicleId];
+          const nearCfg = VEHICLE_CONFIGS.find(c => c.id === s.nearby.vehicleId);
+          if (nearCfg?.ai && runtime.chase.active) { s.notify("🚗 ¡Ese coche está huyendo! Embístelo para detenerlo.", "warning"); return; }
+          if (Math.abs(nearV.speed) > 3) { s.notify("🚗 El coche se está moviendo.", "warning"); return; }
           const v = runtime.vehicles[s.nearby.vehicleId];
           const cfg = VEHICLE_CONFIGS.find(c => c.id === v.id);
           p.inVehicleId = v.id;
@@ -111,7 +130,12 @@ export function Player() {
       if (k === "q") s.cycleWeapon(1);
       if (k === "r") { const med = s.inventory.find(i => i.type === "health"); if (med) s.useItem(med.id); }
     };
-    const onKeyUp = (e: KeyboardEvent) => { input.keys.delete(e.key.toLowerCase()); };
+    const onKeyUp = (e: KeyboardEvent) => {
+      const codeMap: Record<string, string> = { Space: " ", Tab: "tab", Escape: "escape", ShiftLeft: "shift", ShiftRight: "shift" };
+      const k = codeMap[e.code] ?? (e.code.startsWith("Key") ? e.code.slice(3).toLowerCase()
+        : e.code.startsWith("Digit") ? e.code.slice(5) : e.key.toLowerCase());
+      input.keys.delete(k);
+    };
     const onMouseMove = (e: MouseEvent) => {
       if (!input.pointerLocked) return;
       input.mouseDX += e.movementX;
@@ -163,7 +187,8 @@ export function Player() {
     const dt = Math.min(rawDt, 0.05);
     const s = useGame.getState();
     const p = runtime.player;
-    runtime.clock += dt;
+    const worldActive = s.phase === "playing" && !isUiBlocking(s) && !runtime.idlePanelOpen;
+    if (worldActive) runtime.clock += dt;
 
     // Cámara (ratón)
     if (input.pointerLocked && !isUiBlocking(s)) {
@@ -174,12 +199,12 @@ export function Player() {
     }
     input.mouseDX = 0; input.mouseDY = 0;
     // En coche, la cámara se coloca sola detrás del vehículo si no se mueve el ratón
-    if (p.inVehicleId && runtime.clock - lastMouseMove.current > 1.2) {
+    if (p.inVehicleId && runtime.clock - Math.max(lastMouseMove.current, input.lastCameraInput) > 1.2) {
       const v = runtime.vehicles[p.inVehicleId];
-      if (v) camState.yaw = lerpAngle(camState.yaw, v.heading + Math.PI, Math.min(1, dt * 2.5));
+      if (v && Math.abs(v.speed) > 1) camState.yaw = lerpAngle(camState.yaw, v.heading + (v.speed >= 0 ? Math.PI : 0), Math.min(1, dt * 2.5));
     }
 
-    const playing = s.phase === "playing" && !isUiBlocking(s);
+    const playing = worldActive;
     p.attackCd = Math.max(0, p.attackCd - dt);
     anim.attack = Math.max(0, anim.attack - dt * 2.6);
     p.hitFlash = Math.max(0, p.hitFlash - dt * 2.5);
@@ -189,42 +214,84 @@ export function Player() {
     if (!p.inVehicleId) {
       // Movimiento a pie
       const dir = tmp.dir.set(0, 0, 0);
+      let magnitude = 0;
       if (playing) {
-        if (input.keys.has("w") || input.keys.has("arrowup")) dir.z -= 1;
-        if (input.keys.has("s") || input.keys.has("arrowdown")) dir.z += 1;
-        if (input.keys.has("a") || input.keys.has("arrowleft")) dir.x -= 1;
-        if (input.keys.has("d") || input.keys.has("arrowright")) dir.x += 1;
+        if (input.analog) { dir.x = input.moveX; dir.z = input.moveY; }
+        else {
+          if (input.keys.has("w") || input.keys.has("arrowup")) dir.z -= 1;
+          if (input.keys.has("s") || input.keys.has("arrowdown")) dir.z += 1;
+          if (input.keys.has("a") || input.keys.has("arrowleft")) dir.x -= 1;
+          if (input.keys.has("d") || input.keys.has("arrowright")) dir.x += 1;
+        }
+        magnitude = Math.min(1, dir.length());
       }
-      const moving = dir.lengthSq() > 0;
-      const sprint = playing && input.keys.has("shift");
+      const moving = magnitude > 0.08;
+      const sprint = playing && (input.keys.has("shift") || (input.analog && magnitude > 0.92));
       p.sprinting = sprint && moving;
+      const targetVel = new THREE.Vector2();
       if (moving) {
         dir.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), camState.yaw);
-        const speed = WALK * (sprint ? SPRINT_MUL : 1) * (ch.key === "creativa" ? 1.15 : 1);
-        const before = p.pos.clone();
-        p.pos.x += dir.x * speed * dt;
-        p.pos.z += dir.z * speed * dt;
-        resolveCircle(p.pos, RADIUS);
-        p.distanceTravelled += dist2D(before, p.pos);
+        const speed = WALK * magnitude * (sprint ? SPRINT_MUL : 1) * (ch.key === "creativa" ? 1.15 : 1);
+        targetVel.set(dir.x * speed, dir.z * speed);
         const targetFacing = Math.atan2(dir.x, dir.z);
         let d = targetFacing - p.facing;
         while (d > Math.PI) d -= Math.PI * 2;
         while (d < -Math.PI) d += Math.PI * 2;
-        p.facing += d * Math.min(1, dt * 14);
+        p.facing += d * (1 - Math.exp(-dt * 13));
       }
-      anim.moving += ((moving ? 1 : 0) - anim.moving) * Math.min(1, dt * 10);
-      anim.speedMul = sprint ? 1.9 : 1.15;
+      const accelK = 1 - Math.exp(-dt * (moving ? 11 : 13));
+      moveVel.current.lerp(targetVel, accelK);
+      if (moveVel.current.lengthSq() > 0.0004 && playing) {
+        const before = p.pos.clone();
+        p.pos.x += moveVel.current.x * dt;
+        p.pos.z += moveVel.current.y * dt;
+        resolveCircle(p.pos, RADIUS);
+        const travelled = dist2D(before, p.pos);
+        p.distanceTravelled += travelled;
+        if (p.onGround) {
+          stepAcc.current += travelled;
+          const stride = sprint ? 3.4 : 2.5;
+          if (stepAcc.current > stride) {
+            stepAcc.current = 0;
+            sfx.step(sprint);
+            if (runtime.wet > 0.4) spawnEffect("splash", p.pos.clone().setY(0.06), "#bcd8ff", 4, 0.45);
+            else if (sprint) spawnEffect("dust", p.pos.clone().setY(0.08), "#9a8d7a", 3, 0.5);
+          }
+        }
+      }
+      const actualSpeed = moveVel.current.length();
+      anim.moving += ((actualSpeed > 0.4 ? Math.min(1, actualSpeed / WALK) : 0) - anim.moving) * (1 - Math.exp(-dt * 10));
+      anim.speedMul = THREE.MathUtils.clamp(actualSpeed / 5.2, 0.55, 2.05);
 
       // Salto y gravedad (el suelo sube 15 cm en aceras y plazas)
       const ground = groundHeight(p.pos.x, p.pos.z);
-      if (playing && input.keys.has(" ") && p.onGround) { p.vel.y = JUMP_V; p.onGround = false; }
+      coyote.current = p.onGround ? 0.12 : Math.max(0, coyote.current - dt);
+      const spaceNow = playing && input.keys.has(" ");
+      if (spaceNow && !spaceWas.current) jumpBuffer.current = 0.12;
+      else jumpBuffer.current = Math.max(0, jumpBuffer.current - dt);
+      spaceWas.current = spaceNow;
+      if (jumpBuffer.current > 0 && coyote.current > 0) {
+        p.vel.y = JUMP_V; p.onGround = false; coyote.current = 0; jumpBuffer.current = 0;
+        spawnEffect("dust", p.pos.clone().setY(ground + 0.06), "#9a8d7a", 6, 0.6);
+      }
       if (!p.onGround) {
+        fallSpeed.current = Math.min(fallSpeed.current, p.vel.y);
         p.vel.y -= GRAVITY * dt;
         p.pos.y += p.vel.y * dt;
-        if (p.pos.y <= ground) { p.pos.y = ground; p.vel.y = 0; p.onGround = true; }
+        if (p.pos.y <= ground) {
+          p.pos.y = ground; p.vel.y = 0; p.onGround = true;
+          if (!wasGround.current && fallSpeed.current < -3) {
+            sfx.land();
+            landDip.current = Math.min(0.32, Math.abs(fallSpeed.current) * 0.025);
+            spawnEffect(runtime.wet > 0.4 ? "splash" : "dust", p.pos.clone().setY(ground + 0.06), runtime.wet > 0.4 ? "#bcd8ff" : "#9a8d7a", 10, 0.8);
+          }
+          fallSpeed.current = 0;
+        }
       } else {
-        p.pos.y = THREE.MathUtils.lerp(p.pos.y, ground, 0.35);
+        p.pos.y = THREE.MathUtils.lerp(p.pos.y, ground, 1 - Math.exp(-dt * 18));
       }
+      wasGround.current = p.onGround;
+      landDip.current = Math.max(0, landDip.current - dt * 1.4);
 
       // Ataque
       const weapon = WEAPONS[s.activeWeapon] ?? WEAPONS.fists;
@@ -252,7 +319,12 @@ export function Player() {
               if (!lineOfSight(p.pos.x, p.pos.z, n.pos.x, n.pos.z)) continue;
               if (!best || d < best.d) best = { npc: n, d };
             }
-            if (best) damageNpc(best.npc, weapon.damage, "player");
+            const from = p.pos.clone().add(new THREE.Vector3(0, 1.45, 0));
+            const to = best ? best.npc.pos.clone().add(new THREE.Vector3(0, 1.25, 0))
+              : from.clone().add(new THREE.Vector3(fx * weapon.range, 0, fz * weapon.range));
+            spawnTracer(from, to);
+            if (best) { damageNpc(best.npc, weapon.damage, "player", p.pos); spawnEffect("hit", to, "#ff5040", 12, 1); }
+            else spawnEffect("sparks", to, "#ffd9a0", 5, 0.7);
           }
         } else {
           const fx = Math.sin(p.facing), fz = Math.cos(p.facing);
@@ -267,7 +339,7 @@ export function Player() {
             damageNpc(n, weapon.damage, "player", p.pos);
             hit = true;
           }
-          if (hit) { sfx.punch(); camState.shake = Math.max(camState.shake, 0.12); } else sfx.swing();
+          if (hit) { sfx.punch(); camState.shake = Math.max(camState.shake, 0.16); if (navigator.vibrate) navigator.vibrate(18); } else sfx.swing();
         }
       }
 
@@ -316,7 +388,7 @@ export function Player() {
     }
 
     // Regeneración, ingresos, búsqueda, tiempo, autoguardado
-    if (s.phase === "playing") {
+    if (worldActive) {
       regenAcc.current += dt;
       if (regenAcc.current >= 0.5) {
         regenAcc.current = 0;
@@ -353,7 +425,8 @@ export function Player() {
     cam.pivot.lerp(pivot, 1 - Math.exp(-dt * (inCar ? 14 : 22)));
 
     const pitch = inCar ? Math.max(camState.pitch, 0.16) : camState.pitch;
-    const boomLen = inCar ? CAR_CAM_DIST + speedK * 3 : camState.dist;
+    const portrait = size.width / Math.max(1, size.height) < 0.75;
+    const boomLen = (inCar ? CAR_CAM_DIST + speedK * 3 : camState.dist) + (portrait ? 2.2 : 0);
     const dir = tmp.camPos.set(Math.sin(camState.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(camState.yaw) * Math.cos(pitch));
     // Something solid between the player and the camera: pull in at once, ease back out
     const t = cameraRayHit(cam.pivot.x, cam.pivot.y, cam.pivot.z,
@@ -362,6 +435,12 @@ export function Player() {
     cam.boom = allowed < cam.boom ? allowed : cam.boom + (allowed - cam.boom) * Math.min(1, dt * 3);
 
     camera.position.copy(cam.pivot).addScaledVector(dir, cam.boom);
+    if (!inCar) {
+      // hombro derecho: el personaje no tapa el centro ni el objetivo
+      camera.position.x += Math.cos(camState.yaw) * 0.55;
+      camera.position.z -= Math.sin(camState.yaw) * 0.55;
+      camera.position.y -= landDip.current;
+    }
     // Wall right behind the player: crane up and look over the shoulder
     // instead of staring at the back of their head
     if (!inCar && cam.boom < 3.2) camera.position.y += (3.2 - cam.boom) * 1.2;
@@ -369,8 +448,8 @@ export function Player() {
     if (camera.position.y < floor) camera.position.y = floor;
     if (camState.shake > 0) {
       camState.shake = Math.max(0, camState.shake - dt * 1.5);
-      camera.position.x += (Math.random() - 0.5) * camState.shake * 0.6;
-      camera.position.y += (Math.random() - 0.5) * camState.shake * 0.6;
+      camera.position.x += Math.sin(runtime.clock * 71) * camState.shake * 0.22;
+      camera.position.y += Math.cos(runtime.clock * 83) * camState.shake * 0.18;
     }
     // Look a little above the player (on foot) or ahead of the car, so the
     // character sits below the centre and the street ahead stays in view.
@@ -380,7 +459,7 @@ export function Player() {
     camera.lookAt(look);
     // Wider field of view at speed
     const pc = camera as THREE.PerspectiveCamera;
-    const fov = BASE_FOV + speedK * 12;
+    const fov = BASE_FOV + (portrait ? 13 : 0) + speedK * 12 + (!inCar && p.sprinting ? 5 : 0);
     if (Math.abs(pc.fov - fov) > 0.05) { pc.fov += (fov - pc.fov) * Math.min(1, dt * 3); pc.updateProjectionMatrix(); }
 
     // Malla del jugador

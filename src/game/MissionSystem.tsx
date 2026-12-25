@@ -6,7 +6,9 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BUSINESSES, NPC_CONFIGS, missionById, type Mission } from "../lib/gameData";
-import { useGame, availableSideMissions } from "../lib/gameStore";
+import { useGame, availableSideMissions, isUiBlocking } from "../lib/gameStore";
+import { sfx } from "../lib/audio";
+import { spawnEffect } from "./Effects";
 import { runtime, dist2D } from "../lib/world";
 import { textTexture } from "../lib/textures";
 
@@ -98,7 +100,7 @@ function ObjectiveBeacon() {
   useFrame(({ clock }) => {
     if (!group.current) return;
     const t = runtime.nearestObjective;
-    group.current.visible = active && !!t;
+    group.current.visible = active && !!t && useGame.getState().phase === "playing";
     if (t) group.current.position.set(t.x, 0, t.z);
     if (ring.current) ring.current.scale.setScalar(1 + Math.sin(clock.elapsedTime * 3) * 0.12);
     if (mat.current) mat.current.opacity = 0.22 + Math.sin(clock.elapsedTime * 2) * 0.08;
@@ -153,11 +155,11 @@ export function MissionSystem() {
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const s = useGame.getState();
-    if (s.phase !== "playing") return;
+    if (s.phase !== "playing" || isUiBlocking(s) || runtime.idlePanelOpen) return;
     const m = missionById(s.activeMissionId);
 
     objAcc.current += dt;
-    if (objAcc.current > 0.2) { objAcc.current = 0; runtime.nearestObjective = objectivePoint(m, s); }
+    if (objAcc.current > 0.08) { objAcc.current = 0; runtime.nearestObjective = objectivePoint(m, s); }
     if (!m) return;
 
     // Cronómetro
@@ -178,7 +180,7 @@ export function MissionSystem() {
     let done = false;
     switch (m.type) {
       case "goto": case "deliver":
-        if (m.markerPos && Math.hypot(m.markerPos[0] - p.x, m.markerPos[2] - p.z) < 4.5) {
+        if (m.markerPos && Math.hypot(m.markerPos[0] - p.x, m.markerPos[2] - p.z) < 3.4) {
           if (m.requireVehicleId && runtime.player.inVehicleId !== m.requireVehicleId) {
             if (!hintShown.current) { hintShown.current = true; s.notify("Tienes que llegar conduciendo el vehículo indicado.", "warning"); }
           } else done = true;
@@ -187,13 +189,15 @@ export function MissionSystem() {
       case "race": case "waypoints": {
         const wp = m.waypoints?.[s.missionWaypoint];
         if (!wp) { done = true; break; }
-        if (Math.hypot(wp[0] - p.x, wp[2] - p.z) < 6) {
+        if (Math.hypot(wp[0] - p.x, wp[2] - p.z) < 5.2) {
           if (m.requireVehicle && !runtime.player.inVehicleId) {
             if (!hintShown.current) { hintShown.current = true; s.notify("Los puntos de control solo cuentan en coche.", "warning"); }
           } else {
             s.addMissionWaypoint();
+            sfx.collect();
+            spawnEffect("confetti", new THREE.Vector3(wp[0], 1.2, wp[2]), m.color, 24, 1.1);
             if (s.missionWaypoint + 1 >= (m.waypoints?.length ?? 0)) done = true;
-            else s.notify(`Punto de control ${s.missionWaypoint + 1}/${m.waypoints?.length}`, "info");
+            else s.notify(`🏁 Punto de control ${s.missionWaypoint + 1}/${m.waypoints?.length}`, "info");
           }
         }
         break;
@@ -208,7 +212,7 @@ export function MissionSystem() {
       case "hire": done = s.employees - s.missionHiresAtStart >= (m.targetCount ?? 1); break;
     }
     if (done) { hintShown.current = false; s.completeMission(); }
-  });
+  }, -1);
 
   return <><ObjectiveBeacon /><Checkpoints /></>;
 }

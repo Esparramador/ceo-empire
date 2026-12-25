@@ -1,5 +1,5 @@
 import { Canvas } from "@react-three/fiber";
-import { useProgress } from "@react-three/drei";
+import { PerformanceMonitor, useProgress } from "@react-three/drei";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import * as THREE from "three";
 import { DayNightSystem } from "./DayNight";
@@ -10,6 +10,11 @@ import { VehicleSystem } from "./VehicleSystem";
 import { MissionSystem } from "./MissionSystem";
 import { Pickups } from "./Pickups";
 import { IdleWorld } from "./IdleWorld";
+import { Effects } from "./Effects";
+import { Atmosphere } from "./Atmosphere";
+import { CityDetail } from "./CityDetail";
+import { Traffic } from "./Traffic";
+import { QUALITY } from "./visuals";
 
 /**
  * The models load inside the Canvas, whose Suspense fallback can only be 3D,
@@ -39,33 +44,50 @@ function SceneReady({ onReady }: { onReady: () => void }) {
 export function Game() {
   // The world state is reset by the store (newGame / continueGame / respawn).
   const [ready, setReady] = useState(false);
+  const [dpr, setDpr] = useState(QUALITY.dpr[1]);
   const onReady = useCallback(() => setReady(true), []);
   return (
     <>
       <div style={{ position: "fixed", inset: 0, width: "100%", height: "100%" }}>
         <Canvas
-          shadows
+          shadows="soft"
           gl={{
-            antialias: true,
+            antialias: QUALITY.antialias,
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.1,
+            toneMappingExposure: 1.12,
             powerPreference: "high-performance",
+            stencil: false,
           }}
-          dpr={[1, 1.75]}
+          dpr={dpr}
           camera={{ fov: 65, near: 0.1, far: 600, position: [0, 5, 40] }}
           style={{ background: "#000" }}
           // owner models with a pedestal are clipped by a plane (MODEL_CONFIG.clipBottom)
-          onCreated={({ gl }) => { gl.localClippingEnabled = true; }}
+          onCreated={({ gl }) => {
+            gl.localClippingEnabled = true;
+            if (new URLSearchParams(window.location.search).has("debug")) {
+              (window as unknown as { __CEO_GL: unknown }).__CEO_GL = gl;
+            }
+          }}
         >
+          <PerformanceMonitor
+            onDecline={() => setDpr(d => Math.max(QUALITY.dpr[0], d - 0.25))}
+            onIncline={() => setDpr(d => Math.min(QUALITY.dpr[1], d + 0.15))}
+            flipflops={3}
+            onFallback={() => setDpr(QUALITY.dpr[0])}
+          />
           <Suspense fallback={null}>
             <DayNightSystem />
             <World />
+            <CityDetail />
+            <Traffic />
             <Pickups />
             <Player />
             <NPCSystem />
             <VehicleSystem />
             <MissionSystem />
             <IdleWorld />
+            <Atmosphere />
+            <Effects />
             <SceneReady onReady={onReady} />
           </Suspense>
         </Canvas>

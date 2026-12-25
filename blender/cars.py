@@ -153,18 +153,18 @@ CARS += [
 
 def car_materials(spec):
     return {
-        "paint": lib.material(f"paint_{spec['id']}", spec["paint"], metallic=0.65, roughness=0.28, coat=1.0),
-        "glass": lib.material("glass", "#0a121b", metallic=0.3, roughness=0.04, alpha=0.82),
+        "paint": lib.material(f"paint_{spec['id']}", spec["paint"], metallic=0.55, roughness=0.32, coat=1.0, coat_roughness=0.08),
+        "glass": lib.material("glass", "#0a121b", metallic=0.1, roughness=0.05, alpha=0.82, coat=1.0, coat_roughness=0.04),
         "trim": lib.material("trim", "#0d0e10", roughness=0.55),
         "under": lib.material("underbody", "#08080a", roughness=0.9),
         "chrome": lib.material("chrome", "#f2f3f5", metallic=1.0, roughness=0.08),
         "headlight": lib.material("headlight", "#ffffff", roughness=0.05, emission="#fff4dc", emission_strength=1.5),
         "taillight": lib.material("taillight", "#7a0000", roughness=0.1, emission="#ff1010", emission_strength=0.8),
-        "tire": lib.material("tire", "#141414", roughness=0.92),
+        "tire": lib.material("tire", "#141414", roughness=0.94),
         "rim": lib.material(f"rim_{spec['id']}", spec["rim"]["color"], metallic=1.0, roughness=0.25),
         "disc": lib.material("brake_disc", "#6a6c70", metallic=1.0, roughness=0.45),
         "caliper": lib.material(f"caliper_{spec['id']}", spec["caliper"], roughness=0.35),
-        "leather": lib.material("leather", "#2a1d17", roughness=0.6),
+        "leather": lib.material("leather", "#2a1d17", roughness=0.55),
         "plate": lib.material("plate", "#f5f2e6", roughness=0.4),
         "plate_text": lib.material("plate_text", "#10204a", roughness=0.4),
         "two_tone": lib.material(f"tone_{spec['id']}", spec.get("two_tone", "#111111"), metallic=0.6, roughness=0.25, coat=1.0),

@@ -9,7 +9,17 @@ import {
 } from "../engine/economy";
 import { useGame } from "../lib/gameStore";
 import { runtime } from "../lib/world";
-import { generatorMults, isUnlocked, unifiedOffline, worldGlobalMult, type WorldSnapshot } from "./integration";
+import { generatorMults, isUnlocked, unifiedOffline, worldGlobalMult, worldOf, type WorldSnapshot } from "./integration";
+import { BUSINESSES } from "../lib/gameData";
+import { sfx } from "../lib/audio";
+import { spawnEffect } from "../game/Effects";
+import * as THREE from "three";
+
+function fxAtGenerator(id: string, kind: "cash" | "confetti") {
+  const biz = BUSINESSES.find(b => b.id === worldOf(id).businessId);
+  const gen = GENERATORS.find(g => g.id === id);
+  if (biz) spawnEffect(kind, new THREE.Vector3(biz.pos[0], 1.5, biz.pos[2]), gen?.color ?? "#ffd700", 26, 1.1);
+}
 
 const SAVE = "ceo-empire-idle-v1", BACKUP = "ceo-empire-idle-v1-backup";
 const LEGACY = "ceo-empire-save-v3", LEGACY_BACKUP = "ceo-empire-legacy-backup";
@@ -97,31 +107,31 @@ export const useIdle = create<IdleStore>((set, get) => ({
     if (!isUnlocked(id, worldSnapshot())) return false;
     const before = withWorld(get().idle);
     const r = buy(before, id, amount);
-    if (r.ok) { set({ idle: settle(before, r.state) }); get().save(); }
+    if (r.ok) { set({ idle: settle(before, r.state) }); get().save(); sfx.buy(); fxAtGenerator(id, "cash"); }
     return r.ok;
   },
   collectGen: (id) => {
     const before = withWorld(get().idle);
     const r = collect(before, id);
-    if (r.amount > 0) set({ idle: settle(before, r.state) });
+    if (r.amount > 0) { set({ idle: settle(before, r.state) }); sfx.collect(); fxAtGenerator(id, "cash"); if (navigator.vibrate) navigator.vibrate(25); }
     return r.amount;
   },
   hire: (id) => {
     const before = withWorld(get().idle);
     const r = hireManager(before, id);
-    if (r.ok) { set({ idle: settle(before, r.state) }); get().save(); }
+    if (r.ok) { set({ idle: settle(before, r.state) }); get().save(); sfx.manager(); fxAtGenerator(id, "confetti"); }
     return r.ok;
   },
   upgrade: (id) => {
     const before = withWorld(get().idle);
     const r = buyUpgrade(before, id);
-    if (r.ok) { set({ idle: settle(before, r.state) }); get().save(); }
+    if (r.ok) { set({ idle: settle(before, r.state) }); get().save(); sfx.levelUp(); }
     return r.ok;
   },
   claim: (id) => {
     const before = withWorld(get().idle);
     const r = claimMission(before, id);
-    if (r.ok) set({ idle: settle(before, r.state) });
+    if (r.ok) { set({ idle: settle(before, r.state) }); sfx.bigCash(); }
     return r.ok;
   },
   click: () => {
@@ -136,12 +146,13 @@ export const useIdle = create<IdleStore>((set, get) => ({
     const before = withWorld(get().idle);
     const r = prestige(before, spec);
     // Prestigio resetea la capa idle; el mundo (negocios, misiones, empleados) se conserva.
-    if (r.ok) { set({ idle: { ...r.state, cash: useGame.getState().money } }); get().save(); }
+    if (r.ok) { set({ idle: { ...r.state, cash: useGame.getState().money } }); get().save(); sfx.victory(); }
     return { ok: r.ok, gain: r.gain };
   },
   claimOffline: (mult = 1) => {
     const off = get().offline; if (!off) return;
     useGame.getState().addMoney(Math.round(off.amount * mult), true);
+    sfx.bigCash();
     set(s => ({ offline: null, idle: { ...s.idle, lifetime: s.idle.lifetime + off.amount * mult, runLifetime: s.idle.runLifetime + off.amount * mult, lastSeen: Date.now() } }));
     get().save();
   },

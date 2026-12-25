@@ -5,7 +5,9 @@ import { BUSINESSES, DATA_CHIPS, MISSIONS, NPC_CONFIGS, PICKUPS, PLACES, VEHICLE
 /** Reachable on foot: not inside a building, a story structure or the fountain, and inside the world. */
 const free = (x: number, z: number, r = 0.45) => {
   const p = { x, z };
-  return !resolveCollision(p, r);
+  // colocación de historia: libre de edificios/estructuras; los props pequeños
+  // (árbol junto a un pickup) sí colisionan al jugar, ver test de props
+  return !resolveCollision(p, r, false);
 };
 
 describe("city layout", () => {
@@ -73,6 +75,13 @@ describe("collisions and line of sight", () => {
     expect(insideObstacle(p.x, p.z)).toBe(false);
     const c = { x: PLACES.club.facade.x, z: PLACES.club.facade.z };
     expect(resolveCollision(c, 0.45)).toBe(true);
+  });
+
+  it("props grandes colisionan (árboles/farolas)", () => {
+    const [x, z] = CITY.props.tree[0];
+    const p = { x: x + 0.2, z };
+    expect(resolveCollision(p, 0.5)).toBe(true);
+    expect(Math.hypot(p.x - x, p.z - z)).toBeGreaterThan(0.9);
   });
 
   it("keeps the player inside the world", () => {

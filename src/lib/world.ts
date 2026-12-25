@@ -24,6 +24,10 @@ export interface NpcRuntime {
   deadTimer: number;
   moving: number;   // 0..1 para animación
   attackAnim: number;
+  knockX: number;
+  knockZ: number;
+  stagger: number;
+  windup: number;
   alerted: boolean;
   hired: boolean;
   dialogueIndex: number;
@@ -37,6 +41,10 @@ export interface VehicleRuntime {
   steer: number;       // ángulo de las ruedas delanteras
   wheelSpin: number;
   braking: boolean;
+  velX: number;
+  velZ: number;
+  drift: number;
+  throttle: number;
   /** Medidas del modelo (se leen del GLB al cargarlo). */
   wheelbase: number;
   wheelRadius: number;
@@ -78,6 +86,10 @@ export const input = {
   pointerLocked: false,
   mouseDX: 0,
   mouseDY: 0,
+  moveX: 0,      // joystick analógico -1..1
+  moveY: 0,
+  analog: false,
+  lastCameraInput: -10,
 };
 
 export const camera = { yaw: Math.PI, pitch: 0.22, dist: 6, shake: 0 };
@@ -107,6 +119,9 @@ export const runtime = {
   lastKillerId: null as string | null,
   wantedTimer: 0,
   nearestObjective: null as THREE.Vector3 | null,
+  weather: 0,          // lluvia 0..1
+  wet: 0,              // suelo mojado 0..1
+  idlePanelOpen: false,
   chase: { active: false, vehicleId: null as string | null, waypoint: 0, contact: 0, caught: false },
 };
 
@@ -115,6 +130,7 @@ export function makeNpcRuntime(id: string, pos: Vec3, hp: number): NpcRuntime {
     id, pos: new THREE.Vector3(pos[0], 0, pos[2]), home: new THREE.Vector3(pos[0], 0, pos[2]),
     facing: Math.random() * Math.PI * 2, hp, maxHp: hp,
     state: "wander", stateTimer: Math.random() * 2, attackCd: 0, hitFlash: 0, deadTimer: 0,
+    knockX: 0, knockZ: 0, stagger: 0, windup: 0,
     moving: 0, attackAnim: 0, alerted: false, hired: false, dialogueIndex: 0,
   };
 }
@@ -141,7 +157,7 @@ export function resetRuntime(playerPos: Vec3, opts?: { defeatedBosses?: string[]
   for (const v of VEHICLE_CONFIGS) {
     runtime.vehicles[v.id] = {
       id: v.id, pos: new THREE.Vector3(v.pos[0], groundHeight(v.pos[0], v.pos[2]), v.pos[2]), heading: v.heading,
-      speed: 0, steer: 0, wheelSpin: 0, braking: false, wheelbase: 2.7, wheelRadius: 0.35, length: 4.6, width: 2,
+      speed: 0, steer: 0, wheelSpin: 0, braking: false, velX: 0, velZ: 0, drift: 0, throttle: 0, wheelbase: 2.7, wheelRadius: 0.35, length: 4.6, width: 2,
     };
   }
   runtime.pickups = {};
@@ -161,14 +177,30 @@ export function resetRuntime(playerPos: Vec3, opts?: { defeatedBosses?: string[]
   runtime.chase = { active: false, vehicleId: null, waypoint: 0, contact: 0, caught: false };
   input.keys.clear();
   input.attackHeld = false; input.attackPressed = false;
-  input.mouseDX = 0; input.mouseDY = 0;
+  input.mouseDX = 0; input.mouseDY = 0; input.moveX = 0; input.moveY = 0; input.analog = false;
+  runtime.weather = 0; runtime.wet = 0; runtime.idlePanelOpen = false;
 }
 
 // ── Colisiones (la ciudad de Blender + las construcciones de la historia) ────
 
 /** Empuja un círculo fuera de edificios, fuente y construcciones, y lo deja dentro del mundo. */
-export function resolveCircle(pos: THREE.Vector3, radius: number) {
+export function resolveCircle(pos: THREE.Vector3, radius: number, ignoreVehicleId?: string) {
   resolveCollision(pos, radius);
+  // Coches aparcados/en marcha como cápsula de 3 círculos
+  for (const v of Object.values(runtime.vehicles)) {
+    if (v.id === ignoreVehicleId) continue;
+    const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+    const off = Math.max(0, v.length / 2 - v.width / 2);
+    for (const o of [off, 0, -off]) {
+      const cx = v.pos.x + fx * o, cz = v.pos.z + fz * o;
+      const dx = pos.x - cx, dz = pos.z - cz;
+      const min = v.width / 2 + radius, d2 = dx * dx + dz * dz;
+      if (d2 >= min * min || d2 < 1e-6) continue;
+      const d = Math.sqrt(d2);
+      pos.x += (dx / d) * (min - d);
+      pos.z += (dz / d) * (min - d);
+    }
+  }
 }
 
 /** Devuelve una posición libre cercana a la dada. */

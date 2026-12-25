@@ -104,7 +104,16 @@ def facade_textures(style, seed, size=512):
         base = np.where((by | bx)[..., None], _rgb("#b8ab98"), base * (0.9 + 0.2 * rnd.random((size, size, 1))))
         frame = ((fx > 0.22) & (fx < 0.78) & (fy > 0.22) & (fy < 0.85))[..., None]
         base = np.where(frame, _rgb("#e6e2d8"), base)
+    # cortinas/persianas aleatorias por ventana + brillo diagonal del cristal
+    curtain = rnd.random((CELLS, CELLS)) < 0.34
+    curtain_col = np.where(rnd.random((CELLS, CELLS, 1)) < 0.5, _rgb("#d8d2c4"), _rgb("#8a94a0"))
+    glass = np.where(curtain[cy, cx][..., None] & (fy[..., None] > 0.45), curtain_col[cy, cx] * (0.85 + 0.15 * n), glass)
+    diag = np.clip(1 - np.abs((fx + fy) - 1.05) * 3.2, 0, 1)[..., None]
+    glass = glass + diag * 0.16
     base = np.where(win[..., None], glass, base)
+    # suciedad vertical bajo cada ventana y variación por planta
+    grime = np.clip((0.28 - fy) * 1.4, 0, 0.16)[..., None] * (0.5 + n)
+    base = base * (1 - grime)
 
     # Night: random lit windows, warm/cool
     lit = rnd.random((CELLS, CELLS)) < 0.38
@@ -127,10 +136,16 @@ def simple_texture(kind, seed, size=256):
     fine = rnd.random((size, size, 1)).astype(np.float32)
     yy, xx = np.mgrid[0:size, 0:size]
     if kind == "asphalt":
-        return _rgb("#3a3b3f") * (0.8 + 0.25 * n + 0.15 * fine)
+        c = _rgb("#36373c") * (0.78 + 0.28 * n + 0.16 * fine)
+        patch = ((xx // 86 + yy // 64) % 5 == 0)[..., None]
+        crack = ((np.abs(np.sin(xx * 0.11 + n[..., 0] * 9)) < 0.035) | (np.abs(np.sin(yy * 0.09 + n[..., 0] * 7)) < 0.03))[..., None]
+        c = np.where(patch, c * 0.82, c)
+        return np.where(crack, _rgb("#232428"), c)
     if kind == "sidewalk":
         grid = ((xx % 64) < 2) | ((yy % 64) < 2)
-        c = _rgb("#8f8b84") * (0.88 + 0.12 * n + 0.08 * fine)
+        c = _rgb("#8f8b84") * (0.84 + 0.18 * n + 0.09 * fine)
+        stain = (n > 0.78)
+        c = np.where(stain, c * 0.86, c)
         return np.where(grid[..., None], _rgb("#66635d"), c)
     if kind == "plaza":
         grid = ((xx % 32) < 2) | (((yy + (xx // 32 % 2) * 16) % 32) < 2)

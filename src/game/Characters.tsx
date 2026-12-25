@@ -11,6 +11,7 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as THREE from "three";
 import type { CharacterVariant } from "../lib/gameData";
+import { detailTexture, enhanceObject } from "./visuals";
 
 export interface AnimState {
   moving: number;      // 0..1
@@ -79,14 +80,15 @@ export function lookFor(variant: CharacterVariant, seed = ""): Look {
 function useMats(look: Look) {
   return useMemo(() => {
     const std = (color: string, extra?: Partial<THREE.MeshStandardMaterialParameters>) =>
-      new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.04, ...extra });
+      new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.04, envMapIntensity: 0.55, ...extra });
+    const fabric = { bumpMap: detailTexture("fabric"), bumpScale: 0.3 };
     return {
-      skin: std(look.skin, { roughness: 0.6 }),
-      jacket: std(look.jacket, look.metal ? { metalness: 0.75, roughness: 0.3 } : { roughness: 0.8 }),
-      shirt: std(look.shirt, { roughness: 0.7 }),
-      pants: std(look.pants, { roughness: 0.85 }),
+      skin: std(look.skin, { roughness: 0.58, envMapIntensity: 0.5 }),
+      jacket: std(look.jacket, look.metal ? { metalness: 0.8, roughness: 0.28, envMapIntensity: 1.4 } : { roughness: 0.82, ...fabric }),
+      shirt: std(look.shirt, { roughness: 0.74, ...fabric }),
+      pants: std(look.pants, { roughness: 0.86, ...fabric }),
       shoes: std(look.shoes, { roughness: 0.4, metalness: 0.1 }),
-      hair: std(look.hair, { roughness: 0.9 }),
+      hair: std(look.hair, { roughness: 0.82, bumpMap: detailTexture("brushed"), bumpScale: 0.25, envMapIntensity: 0.75 }),
       dark: std("#111", { roughness: 0.4 }),
       white: std("#f8f8f8", { roughness: 0.5 }),
       eyes: new THREE.MeshStandardMaterial({ color: look.eyes ?? "#111", emissive: look.eyes ?? "#000", emissiveIntensity: look.eyes ? 1.4 : 0, roughness: 0.3 }),
@@ -156,8 +158,14 @@ export function ProceduralCharacter({ variant, seed = "", anim, scale = 1 }: { v
       armR.current.rotation.x = swing * 0.85 - idle + punch;
       armR.current.rotation.z = a.attack > 0 ? -Math.sin(a.attack * Math.PI) * 0.45 : -0.06;
     }
-    if (torso.current) { torso.current.rotation.x = a.moving * 0.08 + (a.attack > 0 ? Math.sin(a.attack * Math.PI) * 0.25 : 0); torso.current.rotation.z = 0; torso.current.rotation.y = 0; }
-    if (head.current) head.current.rotation.z = Math.sin(t.current * 0.5) * 0.03;
+    if (torso.current) {
+      torso.current.rotation.x = a.moving * 0.1 + (a.attack > 0 ? Math.sin(a.attack * Math.PI) * 0.28 : 0) + Math.sin(t.current * 0.9) * 0.012 * (1 - a.moving);
+      torso.current.rotation.z = Math.sin(t.current) * 0.045 * a.moving;
+      torso.current.rotation.y = Math.sin(t.current) * 0.09 * a.moving;
+      const breathe = 1 + Math.sin(t.current * 0.9) * 0.012 * (1 - a.moving);
+      torso.current.scale.set(breathe, 1, breathe);
+    }
+    if (head.current) { head.current.rotation.z = Math.sin(t.current * 0.5) * 0.03; head.current.rotation.y = Math.sin(t.current * 0.33) * 0.14 * (1 - a.moving); }
     if (body.current) body.current.position.y = (a.sit ? -0.45 : 0) + Math.abs(Math.sin(t.current)) * 0.07 * a.moving + Math.sin(t.current * 0.5) * 0.012 * (1 - a.moving);
     if (wingL.current && wingR.current) {
       const flap = Math.sin(t.current * 0.7) * 0.25;
@@ -569,6 +577,15 @@ function GlbModel({ url, name, anim, scale, look, config }: { url: string; name:
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(m => m.clone()) : mesh.material.clone();
     });
+    enhanceObject(c);
+    c.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const std = m as THREE.MeshStandardMaterial;
+        if (std.isMeshStandardMaterial) { std.userData.baseEmissive = std.emissive.clone(); std.userData.baseEmissiveIntensity = std.emissiveIntensity; }
+      }
+    });
     return c;
   }, [scene]);
   const root = useRef<THREE.Group>(null!);
@@ -677,7 +694,7 @@ function GlbModel({ url, name, anim, scale, look, config }: { url: string; name:
     const flash = a.hitFlash;
     for (const m of mats) {
       if (flash > 0.01) { m.emissive.setRGB(1, 0.1, 0.1); m.emissiveIntensity = flash; }
-      else if (m.emissiveIntensity !== 0) m.emissiveIntensity = 0;
+      else if (m.userData.baseEmissive) { m.emissive.copy(m.userData.baseEmissive); m.emissiveIntensity = m.userData.baseEmissiveIntensity ?? 0; }
     }
   });
 

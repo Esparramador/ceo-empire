@@ -18,6 +18,37 @@ export const CITY = layout as unknown as {
 
 export const WORLD_LIMIT = 190;
 
+// Colisión con props grandes (árboles, farolas, semáforos, bancos, jardineras)
+// mediante grid espacial: solo se comprueban los de la celda y vecinas.
+const PROP_RADIUS: Record<string, number> = { tree: 0.55, cypress: 0.45, streetlight: 0.32, traffic_light: 0.32, bench: 0.85, planter: 0.75, hydrant: 0.3 };
+const propGrid = new Map<string, Array<{ x: number; z: number; r: number }>>();
+for (const [id, items] of Object.entries(CITY.props)) {
+  const r = PROP_RADIUS[id];
+  if (!r) continue;
+  for (const [x, z] of items) {
+    const key = `${Math.floor(x / 20)},${Math.floor(z / 20)}`;
+    const arr = propGrid.get(key) ?? [];
+    arr.push({ x, z, r });
+    propGrid.set(key, arr);
+  }
+}
+function resolveProps(p: { x: number; z: number }, r: number): boolean {
+  let hit = false;
+  const cx = Math.floor(p.x / 20), cz = Math.floor(p.z / 20);
+  for (let ix = cx - 1; ix <= cx + 1; ix++) for (let iz = cz - 1; iz <= cz + 1; iz++) {
+    for (const o of propGrid.get(`${ix},${iz}`) ?? []) {
+      const dx = p.x - o.x, dz = p.z - o.z;
+      const min = o.r + r, d2 = dx * dx + dz * dz;
+      if (d2 >= min * min || d2 < 1e-6) continue;
+      const d = Math.sqrt(d2);
+      p.x += (dx / d) * (min - d);
+      p.z += (dz / d) * (min - d);
+      hit = true;
+    }
+  }
+  return hit;
+}
+
 /** Height of the walkable surface (raised sidewalks/blocks vs. road). */
 export function groundHeight(x: number, z: number): number {
   for (const b of CITY.blocks) {
@@ -30,7 +61,7 @@ export function groundHeight(x: number, z: number): number {
  * Push a circle of radius `r` out of buildings and the fountain.
  * Mutates and returns `p`; `hit` is true when a correction happened.
  */
-export function resolveCollision(p: { x: number; z: number }, r: number): boolean {
+export function resolveCollision(p: { x: number; z: number }, r: number, includeProps = true): boolean {
   let hit = false;
   for (const b of CITY.buildings) {
     const hw = b.w / 2 + 0.6, hd = b.d / 2 + 0.6; // canopy/columns overhang
@@ -72,6 +103,7 @@ export function resolveCollision(p: { x: number; z: number }, r: number): boolea
     p.z = f.z + (fz / fd) * fr;
     hit = true;
   }
+  if (includeProps && resolveProps(p, r)) hit = true;
   p.x = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, p.x));
   p.z = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, p.z));
   return hit;

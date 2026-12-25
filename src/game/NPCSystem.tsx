@@ -6,9 +6,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { NPC_CONFIGS, missionById, type NpcConfig } from "../lib/gameData";
-import { useGame, availableSideMissions } from "../lib/gameStore";
-import { runtime, resolveCircle, dist2D, lerpAngle, makeNpcRuntime, type NpcRuntime } from "../lib/world";
-import { groundHeight } from "../lib/city";
+import { useGame, availableSideMissions, isUiBlocking } from "../lib/gameStore";
+import { runtime, resolveCircle, dist2D, lerpAngle, lineOfSight, makeNpcRuntime, type NpcRuntime } from "../lib/world";
+import { groundHeight, insideObstacle } from "../lib/city";
 import { sfx } from "../lib/audio";
 import { textTexture } from "../lib/textures";
 import { Character, makeAnim, type AnimState } from "./Characters";
@@ -44,7 +44,8 @@ function NpcView({ cfg, npc, anim }: { cfg: NpcConfig; npc: NpcRuntime; anim: An
     group.current.rotation.y = npc.facing;
     const d = camera.position.distanceTo(npc.pos);
     // someone standing right where the camera passes would fill the screen
-    group.current.visible = Math.hypot(camera.position.x - npc.pos.x, camera.position.z - npc.pos.z) > 1.4;
+    // LOD: fuera de 90 m no se dibuja (la IA sigue); pegado a cámara tampoco
+    group.current.visible = d < 90 && Math.hypot(camera.position.x - npc.pos.x, camera.position.z - npc.pos.z) > 1.4;
     // too close to the camera, a name tag or health bar fills the screen
     const showUi = d < 40 && d > 4 && npc.state !== "dead";
     if (label.current) label.current.visible = showUi && d < 26;
@@ -127,6 +128,7 @@ export function NPCSystem() {
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const s = useGame.getState();
+    if (s.phase !== "playing" || isUiBlocking(s) || runtime.idlePanelOpen) return;
     const p = runtime.player;
     const playerAlive = s.phase === "playing";
     const activeMission = missionById(s.activeMissionId);
@@ -148,7 +150,7 @@ export function NPCSystem() {
     }
     if (wanted === 0 && runtime.police.length > 0) {
       for (const c of runtime.police) if (c.state !== "dead") { c.state = "flee"; c.stateTimer = 999; }
-      const far = runtime.police.filter(c => c.state === "dead" ? c.deadTimer > 30 : dist2D(c.pos, p.pos) > 70);
+      const far = runtime.police.filter(c => c.state === "dead" ? c.deadTimer > 30 : dist2D(c.pos, p.pos) > 46);
       if (far.length) {
         runtime.police = runtime.police.filter(c => !far.includes(c));
         for (const c of far) delete policeAnims.current[c.id];
@@ -183,6 +185,14 @@ export function NPCSystem() {
         return;
       }
       anim.dead = 0;
+      n.stagger = Math.max(0, n.stagger - dt);
+      if (Math.abs(n.knockX) > 0.05 || Math.abs(n.knockZ) > 0.05) {
+        n.pos.x += n.knockX * dt;
+        n.pos.z += n.knockZ * dt;
+        const decay = Math.exp(-dt * 7);
+        n.knockX *= decay; n.knockZ *= decay;
+        resolveCircle(n.pos, 0.45);
+      }
 
       const d = dist2D(n.pos, p.pos);
       const isEnemy = cfg.type === "hostile" || cfg.type === "boss" || cfg.type === "police";
@@ -192,8 +202,10 @@ export function NPCSystem() {
 
       if (isEnemy) {
         const bossMissionActive = cfg.type !== "boss" || !!activeMission?.targetBosses?.includes(n.id) || n.alerted;
-        const engage = playerAlive && !p.inVehicleId || (playerAlive && !!p.inVehicleId && cfg.type === "police");
-        if (engage && (d < aggro || (n.alerted && d < aggro * 3)) && (bossMissionActive || d < aggro * 0.5)) {
+        const engage = (playerAlive && !p.inVehicleId || (playerAlive && !!p.inVehicleId && cfg.type === "police"))
+          && (cfg.type !== "police" || s.wantedLevel > 0) && n.stagger <= 0;
+        const seesPlayer = d < 4 || lineOfSight(n.pos.x, n.pos.z, p.pos.x, p.pos.z);
+        if (engage && seesPlayer && (d < aggro || (n.alerted && d < aggro * 3)) && (bossMissionActive || d < aggro * 0.5)) {
           if (!n.alerted && cfg.type !== "police") { n.alerted = true; }
           if (d > 1.9) {
             n.state = "chase";
@@ -203,10 +215,15 @@ export function NPCSystem() {
           } else {
             n.state = "attack";
             n.facing = lerpAngle(n.facing, Math.atan2(p.pos.x - n.pos.x, p.pos.z - n.pos.z), Math.min(1, dt * 10));
-            if (n.attackCd <= 0) {
-              n.attackCd = cfg.type === "boss" ? 1.35 : 1.1;
-              n.attackAnim = 1;
-              if (d < 2.6 && !p.inVehicleId) { s.takeDamage(cfg.damage, n.id); sfx.hurt(); }
+            if (n.attackCd <= 0 && n.windup <= 0) n.windup = 0.28; // telegraph: se puede esquivar
+            if (n.windup > 0) {
+              n.windup -= dt;
+              anim.attack = Math.max(anim.attack, 0.35);
+              if (n.windup <= 0) {
+                n.attackCd = (cfg.type === "boss" ? 1.35 : 1.1) + Math.random() * 0.35;
+                n.attackAnim = 1;
+                if (d < 2.6 && !p.inVehicleId) { s.takeDamage(cfg.damage, n.id); sfx.hurt(); }
+              }
             }
           }
           if (cfg.type === "boss") bossNear = { id: n.id, name: cfg.name, hp: n.hp, maxHp: n.maxHp };
@@ -241,9 +258,30 @@ export function NPCSystem() {
       }
 
       if (speed > 0) {
+        const beforeX = n.pos.x, beforeZ = n.pos.z;
         n.pos.x += dir.x * speed * dt;
         n.pos.z += dir.z * speed * dt;
         resolveCircle(n.pos, 0.45);
+        // si una esquina lo bloquea, rodea tangencialmente
+        const moved = Math.hypot(n.pos.x - beforeX, n.pos.z - beforeZ);
+        if (moved < speed * dt * 0.35) {
+          const side = (n.id.charCodeAt(0) % 2 === 0) ? 1 : -1;
+          n.pos.x += -dir.z * side * speed * dt;
+          n.pos.z += dir.x * side * speed * dt;
+          resolveCircle(n.pos, 0.45);
+          n.facing = lerpAngle(n.facing, Math.atan2(-dir.z * side, dir.x * side), Math.min(1, dt * 6));
+        }
+        // separación entre NPC cercanos (no se apilan)
+        for (const other of Object.values(runtime.npcs)) {
+          if (other === n || other.state === "dead") continue;
+          const dx = n.pos.x - other.pos.x, dz = n.pos.z - other.pos.z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 > 0.0001 && d2 < 1.1) {
+            const dd = Math.sqrt(d2);
+            n.pos.x += (dx / dd) * (1.05 - dd) * 0.5;
+            n.pos.z += (dz / dd) * (1.05 - dd) * 0.5;
+          }
+        }
         // Separación con el jugador
         const dp = dist2D(n.pos, p.pos);
         if (dp < 1.1 && !p.inVehicleId) { const k = (1.1 - dp); n.pos.x += (n.pos.x - p.pos.x) / (dp || 1) * k; n.pos.z += (n.pos.z - p.pos.z) / (dp || 1) * k; }
@@ -262,7 +300,7 @@ export function NPCSystem() {
       if (anim) update(POLICE_CFG, c, anim);
     }
     s.setBossFight(bossNear);
-  });
+  }, -2);
 
   return (
     <>
@@ -288,6 +326,7 @@ function wander(cfg: Omit<NpcConfig, "id" | "pos">, n: NpcRuntime, dir: THREE.Ve
     const a = Math.random() * Math.PI * 2;
     const r = Math.random() * cfg.wanderRadius;
     const tx = n.home.x + Math.cos(a) * r, tz = n.home.z + Math.sin(a) * r;
+    if (insideObstacle(tx, tz, 1)) { n.state = "idle"; n.stateTimer = 1; return; }
     n.facing = Math.atan2(tx - n.pos.x, tz - n.pos.z);
     n.stateTimer = 1.5 + Math.random() * 3;
   }
