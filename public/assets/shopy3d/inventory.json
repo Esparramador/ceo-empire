@@ -1,0 +1,439 @@
+[
+  {
+    "file": "hq_shopy.gltf",
+    "bytes": 423333,
+    "triangles": 13324,
+    "bounds": [
+      [
+        -8.5,
+        0.0,
+        -8.5
+      ],
+      [
+        8.5,
+        52.22,
+        10.2
+      ]
+    ],
+    "parts": 380,
+    "draw_calls": 10
+  },
+  {
+    "file": "building_cafe.gltf",
+    "bytes": 160526,
+    "triangles": 5056,
+    "bounds": [
+      [
+        -5.35,
+        0.01,
+        -5.35
+      ],
+      [
+        5.35,
+        23.79,
+        7.0
+      ]
+    ],
+    "parts": 193,
+    "draw_calls": 14
+  },
+  {
+    "file": "building_ecom.gltf",
+    "bytes": 163486,
+    "triangles": 5184,
+    "bounds": [
+      [
+        -5.35,
+        0.01,
+        -5.35
+      ],
+      [
+        5.35,
+        23.79,
+        7.0
+      ]
+    ],
+    "parts": 195,
+    "draw_calls": 12
+  },
+  {
+    "file": "building_ai.gltf",
+    "bytes": 188977,
+    "triangles": 5588,
+    "bounds": [
+      [
+        -5.35,
+        0.01,
+        -5.35
+      ],
+      [
+        5.35,
+        23.79,
+        7.0
+      ]
+    ],
+    "parts": 194,
+    "draw_calls": 13
+  },
+  {
+    "file": "building_design.gltf",
+    "bytes": 161556,
+    "triangles": 5120,
+    "bounds": [
+      [
+        -5.35,
+        0.01,
+        -5.35
+      ],
+      [
+        5.35,
+        23.79,
+        7.0
+      ]
+    ],
+    "parts": 194,
+    "draw_calls": 12
+  },
+  {
+    "file": "building_marketing.gltf",
+    "bytes": 160421,
+    "triangles": 5080,
+    "bounds": [
+      [
+        -5.35,
+        0.01,
+        -5.35
+      ],
+      [
+        5.35,
+        23.79,
+        7.0
+      ]
+    ],
+    "parts": 195,
+    "draw_calls": 12
+  },
+  {
+    "file": "building_school.gltf",
+    "bytes": 163034,
+    "triangles": 5172,
+    "bounds": [
+      [
+        -5.35,
+        0.01,
+        -5.35
+      ],
+      [
+        5.35,
+        23.79,
+        7.0
+      ]
+    ],
+    "parts": 194,
+    "draw_calls": 12
+  },
+  {
+    "file": "building_apps.gltf",
+    "bytes": 175991,
+    "triangles": 5152,
+    "bounds": [
+      [
+        -5.35,
+        0.01,
+        -5.35
+      ],
+      [
+        5.35,
+        23.79,
+        7.0
+      ]
+    ],
+    "parts": 201,
+    "draw_calls": 12
+  },
+  {
+    "file": "building_empire.gltf",
+    "bytes": 227577,
+    "triangles": 7356,
+    "bounds": [
+      [
+        -5.35,
+        0.01,
+        -5.35
+      ],
+      [
+        5.35,
+        23.79,
+        7.0
+      ]
+    ],
+    "parts": 204,
+    "draw_calls": 12
+  },
+  {
+    "file": "club_diamante.gltf",
+    "bytes": 491916,
+    "triangles": 16244,
+    "bounds": [
+      [
+        -11.4,
+        0.0,
+        -4.9
+      ],
+      [
+        11.4,
+        12.49,
+        7.05
+      ]
+    ],
+    "parts": 80,
+    "draw_calls": 9
+  },
+  {
+    "file": "car_ceo.gltf",
+    "bytes": 361514,
+    "triangles": 12064,
+    "bounds": [
+      [
+        -1.13,
+        0.0,
+        -2.57
+      ],
+      [
+        1.13,
+        1.59,
+        2.5
+      ]
+    ],
+    "parts": 76,
+    "draw_calls": 14
+  },
+  {
+    "file": "car_taxi.gltf",
+    "bytes": 367168,
+    "triangles": 12232,
+    "bounds": [
+      [
+        -1.13,
+        0.0,
+        -2.5
+      ],
+      [
+        1.13,
+        1.9,
+        2.42
+      ]
+    ],
+    "parts": 90,
+    "draw_calls": 14
+  },
+  {
+    "file": "car_patrulla.gltf",
+    "bytes": 361852,
+    "triangles": 12088,
+    "bounds": [
+      [
+        -1.13,
+        0.0,
+        -2.57
+      ],
+      [
+        1.13,
+        1.9,
+        2.5
+      ]
+    ],
+    "parts": 78,
+    "draw_calls": 14
+  },
+  {
+    "file": "personaje_ceo.gltf",
+    "bytes": 195139,
+    "triangles": 6612,
+    "bounds": [
+      [
+        -0.59,
+        0.01,
+        -0.28
+      ],
+      [
+        0.59,
+        2.16,
+        0.32
+      ]
+    ],
+    "parts": 33,
+    "draw_calls": 13
+  },
+  {
+    "file": "npc_cliente.gltf",
+    "bytes": 169963,
+    "triangles": 5832,
+    "bounds": [
+      [
+        -0.59,
+        0.01,
+        -0.28
+      ],
+      [
+        0.59,
+        2.16,
+        0.29
+      ]
+    ],
+    "parts": 18,
+    "draw_calls": 11
+  },
+  {
+    "file": "manager_ia.gltf",
+    "bytes": 238256,
+    "triangles": 7868,
+    "bounds": [
+      [
+        -0.85,
+        0.17,
+        -0.54
+      ],
+      [
+        0.85,
+        2.4,
+        1.47
+      ]
+    ],
+    "parts": 32,
+    "draw_calls": 10
+  },
+  {
+    "file": "streetlight.gltf",
+    "bytes": 25163,
+    "triangles": 644,
+    "bounds": [
+      [
+        -0.34,
+        0.0,
+        -0.34
+      ],
+      [
+        0.34,
+        7.02,
+        2.58
+      ]
+    ],
+    "parts": 6,
+    "draw_calls": 5
+  },
+  {
+    "file": "traffic_light.gltf",
+    "bytes": 17838,
+    "triangles": 500,
+    "bounds": [
+      [
+        -0.36,
+        -0.0,
+        -0.3
+      ],
+      [
+        0.36,
+        5.56,
+        0.65
+      ]
+    ],
+    "parts": 12,
+    "draw_calls": 8
+  },
+  {
+    "file": "bench.gltf",
+    "bytes": 79989,
+    "triangles": 2468,
+    "bounds": [
+      [
+        -1.1,
+        0.0,
+        -0.52
+      ],
+      [
+        1.1,
+        1.29,
+        0.41
+      ]
+    ],
+    "parts": 25,
+    "draw_calls": 5
+  },
+  {
+    "file": "trash_bin.gltf",
+    "bytes": 144602,
+    "triangles": 4672,
+    "bounds": [
+      [
+        -0.44,
+        0.08,
+        -0.44
+      ],
+      [
+        0.44,
+        1.09,
+        0.44
+      ]
+    ],
+    "parts": 25,
+    "draw_calls": 5
+  },
+  {
+    "file": "dumpster.gltf",
+    "bytes": 86135,
+    "triangles": 2640,
+    "bounds": [
+      [
+        -1.18,
+        0.0,
+        -0.64
+      ],
+      [
+        1.18,
+        1.56,
+        0.67
+      ]
+    ],
+    "parts": 22,
+    "draw_calls": 6
+  },
+  {
+    "file": "tree.gltf",
+    "bytes": 188580,
+    "triangles": 6936,
+    "bounds": [
+      [
+        -2.2,
+        0.0,
+        -2.0
+      ],
+      [
+        2.25,
+        6.26,
+        1.95
+      ]
+    ],
+    "parts": 22,
+    "draw_calls": 4
+  },
+  {
+    "file": "fountain.gltf",
+    "bytes": 354580,
+    "triangles": 11744,
+    "bounds": [
+      [
+        -3.73,
+        0.0,
+        -3.73
+      ],
+      [
+        3.73,
+        4.59,
+        3.73
+      ]
+    ],
+    "parts": 46,
+    "draw_calls": 6
+  }
+]

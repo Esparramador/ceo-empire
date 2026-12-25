@@ -485,11 +485,17 @@ Object.assign(MODEL_CONFIG, {
   "kit/ka_Mage":             { ...KAYKIT, height: 1.95, attackClip: "Spellcast_Shoot" },
   "kit/ka_Rogue":            { ...KAYKIT, height: 1.9,  attackClip: "1H_Melee_Attack_Chop" },
 } satisfies Record<string, ModelConfig>);
+Object.assign(MODEL_CONFIG, {
+  "shopy3d/personaje_ceo": { mode: "full", height: 1.86, yaw: 0, rig: true },
+  "shopy3d/npc_cliente": { mode: "full", height: 1.8, yaw: 0, rig: true },
+} satisfies Record<string, ModelConfig>);
 const DEFAULT_CONFIG: ModelConfig = { mode: "full", height: 1.8, yaw: 0 };
 
 /** URL del modelo: "kit/nombre" → public/assets/kit, si no → public/assets/models */
 export function modelUrlBase(glb: string) {
-  return glb.startsWith("kit/") ? `${import.meta.env.BASE_URL}assets/kit/${glb.slice(4)}` : `${import.meta.env.BASE_URL}assets/models/${glb}`;
+  if (glb.startsWith("kit/")) return `${import.meta.env.BASE_URL}assets/kit/${glb.slice(4)}`;
+  if (glb.startsWith("shopy3d/")) return `${import.meta.env.BASE_URL}assets/shopy3d/${glb.slice(8)}`;
+  return `${import.meta.env.BASE_URL}assets/models/${glb}`;
 }
 
 /** Personajes de Blender (blender/characters.py): articulados, siempre presentes. */

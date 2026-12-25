@@ -213,10 +213,10 @@ export const NPC_CONFIGS: NpcConfig[] = [
   { id: "npc_rufo",   name: "Don Rufo",        variant: "promoter",  type: "friendly", pos: [70, 0, -70], wanderRadius: 2, dialogue: ["Apuestas, sangre y gloria. Brock lleva 40 combates invicto. ¿Te atreves?"], health: 100, damage: 0 },
   // ── Ciudadanos (en las aceras) ──
   { id: "npc_cit1", name: "Carlos",  variant: "casual_m", type: "neutral", pos: [32, 0, 12.5],   wanderRadius: 12, dialogue: CITIZEN_LINES, health: 60, damage: 0, respawn: true, glb: "chico_casual" },
-  { id: "npc_cit2", name: "Lucía",   variant: "casual_f", type: "neutral", pos: [-27.5, 0, 30],  wanderRadius: 12, dialogue: CITIZEN_LINES, health: 60, damage: 0, respawn: true },
+  { id: "npc_cit2", name: "Lucía",   variant: "casual_f", type: "neutral", pos: [-27.5, 0, 30],  wanderRadius: 12, dialogue: CITIZEN_LINES, health: 60, damage: 0, respawn: true, glb: "shopy3d/npc_cliente" },
   { id: "npc_cit3", name: "Tomás",   variant: "casual_m", type: "neutral", pos: [-67.5, 0, -12.5], wanderRadius: 12, dialogue: CITIZEN_LINES, health: 60, damage: 0, respawn: true },
   { id: "npc_cit4", name: "Ana",     variant: "casual_f", type: "neutral", pos: [70, 0, 67.5],   wanderRadius: 12, dialogue: CITIZEN_LINES, health: 60, damage: 0, respawn: true },
-  { id: "npc_cit5", name: "Pedro",   variant: "casual_m", type: "neutral", pos: [-67.5, 0, 70],  wanderRadius: 12, dialogue: CITIZEN_LINES, health: 60, damage: 0, respawn: true },
+  { id: "npc_cit5", name: "Pedro",   variant: "casual_m", type: "neutral", pos: [-67.5, 0, 70],  wanderRadius: 12, dialogue: CITIZEN_LINES, health: 60, damage: 0, respawn: true, glb: "shopy3d/npc_cliente" },
   { id: "npc_cit6", name: "Sofía",   variant: "casual_f", type: "neutral", pos: [52.5, 0, 30],   wanderRadius: 6,  dialogue: CITIZEN_LINES, health: 60, damage: 0, respawn: true },
   { id: "npc_cit7", name: "Diego",   variant: "casual_m", type: "neutral", pos: [12.5, 0, -68],  wanderRadius: 12, dialogue: CITIZEN_LINES, health: 60, damage: 0, respawn: true },
   { id: "npc_cit8", name: "Marta",   variant: "casual_f", type: "neutral", pos: [27.5, 0, 102],  wanderRadius: 12, dialogue: CITIZEN_LINES, health: 60, damage: 0, respawn: true },
@@ -302,7 +302,7 @@ export interface PlayableCharacter {
 }
 
 export const CHARACTERS: PlayableCharacter[] = [
-  { key: "crafter",   variant: "crafter_ceo", label: "CEO Crafter",   icon: "😎", description: "El fundador de Shopy Crafter", perk: "+10 % ingresos pasivos",        glb: "ceo_crafter" },
+  { key: "crafter",   variant: "crafter_ceo", label: "CEO Crafter",   icon: "😎", description: "El fundador de Shopy Crafter", perk: "+10 % ingresos pasivos",        glb: "shopy3d/personaje_ceo" },
   { key: "magnate",   variant: "magnate",     label: "CEO Magnate",   icon: "🎩", description: "Dinero antiguo, ideas nuevas", perk: "Empieza con $2.500 más",        glb: "ceo_magnate" },
   { key: "formal",    variant: "formal",      label: "CEO Formal",    icon: "👔", description: "Elegante y estratégico",       perk: "Negocios un 10 % más baratos",  glb: "chico_formal" },
   { key: "ejecutiva", variant: "ejecutiva",   label: "CEO Ejecutiva", icon: "💼", description: "Liderazgo con estilo",         perk: "+20 % de salud máxima",         glb: "chica_ejecutiva" },

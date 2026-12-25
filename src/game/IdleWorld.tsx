@@ -1,9 +1,9 @@
 // Capa idle DENTRO del mundo construido: balizas en los 9 negocios reales,
 // brillo del edificio según unidades del generador mapeado y managers IA
 // visibles como robots trabajando en la puerta de su negocio.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
+import { Html, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { BUSINESSES } from "../lib/gameData";
 import { useGame } from "../lib/gameStore";
@@ -14,6 +14,8 @@ import { groundHeight } from "../lib/city";
 import { runtime } from "../lib/world";
 import { sfx } from "../lib/audio";
 import { spawnEffect } from "./Effects";
+import { shopyModel } from "../lib/assets";
+import { enhanceObject } from "./visuals";
 
 function ManagerRobot({ pos, color, name }: { pos: [number, number, number]; color: string; name: string }) {
   const ref = useRef<THREE.Group>(null);
@@ -22,6 +24,16 @@ function ManagerRobot({ pos, color, name }: { pos: [number, number, number]; col
   const holo = useRef<THREE.Mesh>(null);
   const [near, setNear] = useState(false);
   const nearAcc = useRef(0);
+  const { scene } = useGLTF(shopyModel("manager_ia"));
+  const robot = useMemo(() => {
+    const c = scene.clone(true);
+    c.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    enhanceObject(c); return c;
+  }, [scene]);
+  useEffect(() => {
+    armL.current = robot.getObjectByName("arm_L") as THREE.Group | null;
+    armR.current = robot.getObjectByName("arm_R") as THREE.Group | null;
+  }, [robot]);
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     if (ref.current) {
@@ -41,22 +53,7 @@ function ManagerRobot({ pos, color, name }: { pos: [number, number, number]; col
   return (
     <group position={[pos[0], y, pos[2]]}>
       <group ref={ref}>
-        <mesh position={[0, 0.85, 0]} castShadow><capsuleGeometry args={[0.32, 0.7, 6, 16]} /><meshPhysicalMaterial color="#151a24" emissive={color} emissiveIntensity={0.3} metalness={0.75} roughness={0.28} clearcoat={0.7} envMapIntensity={1.5} /></mesh>
-        <mesh position={[0, 0.92, 0.3]}><boxGeometry args={[0.34, 0.42, 0.04]} /><meshStandardMaterial color="#0a1420" emissive={color} emissiveIntensity={1.5} roughness={0.15} metalness={0.4} /></mesh>
-        <mesh position={[0, 1.62, 0]} castShadow><sphereGeometry args={[0.3, 24, 18]} /><meshPhysicalMaterial color="#e8ecf4" metalness={0.65} roughness={0.2} clearcoat={0.8} envMapIntensity={1.6} /></mesh>
-        <mesh position={[0, 1.66, 0.24]}><boxGeometry args={[0.38, 0.11, 0.09]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={2.6} /></mesh>
-        <mesh position={[0, 1.92, 0]}><cylinderGeometry args={[0.02, 0.02, 0.22, 6]} /><meshStandardMaterial color="#9aa6b5" metalness={1} roughness={0.25} /></mesh>
-        <mesh position={[0, 2.06, 0]}><sphereGeometry args={[0.075, 12, 10]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={3} /></mesh>
-        {([[-1, armL], [1, armR]] as const).map(([side, r]) => (
-          <group key={side} ref={r} position={[side * 0.38, 1.12, 0]}>
-            <mesh position={[0, -0.28, 0]} castShadow><capsuleGeometry args={[0.09, 0.42, 4, 10]} /><meshStandardMaterial color="#232b38" metalness={0.8} roughness={0.32} envMapIntensity={1.3} /></mesh>
-            <mesh position={[0, -0.58, 0.05]}><sphereGeometry args={[0.11, 12, 10]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.4} metalness={0.6} roughness={0.3} /></mesh>
-          </group>
-        ))}
-        <mesh ref={holo} position={[0, 1.05, 0.62]}>
-          <octahedronGeometry args={[0.17, 0]} />
-          <meshBasicMaterial color={color} transparent opacity={0.75} depthWrite={false} blending={THREE.AdditiveBlending} />
-        </mesh>
+        <primitive object={robot} />
       </group>
       <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.42, 0.58, 32]} />

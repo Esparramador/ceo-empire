@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "build:assets": "python3 blender/build_assets.py",
-    "balance": "vitest run src/engine/economy.test.ts"
+    "balance": "vitest run src/engine/economy.test.ts",
+    "build:shopy-models": "python3 tools/build_shopy_models.py"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

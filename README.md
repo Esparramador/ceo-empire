@@ -140,3 +140,8 @@ blender/                    # Generadores de la ciudad, coches, mobiliario y per
 ## 📄 Licencia
 
 MIT para el código. Los modelos de `public/assets/models/` son propiedad del autor del juego.
+
+
+## Modelos 3D originales Shopy Crafter
+
+Pack GLB propio en `public/assets/shopy3d/` (23 modelos glTF, sin assets externos), generado con `tools/build_shopy_models.py` (trimesh + numpy): HQ con logo SC, 8 edificios de negocio diferenciados, Club Diamante, coche CEO/taxi/patrulla, personaje CEO, NPC cliente, manager IA, farola, semáforo, banco, papelera, contenedor, árbol y fuente. Materiales PBR negro/dorado con emisivos; geometría estática fusionada por material para pocos draw calls; ruedas y extremidades como nodos animables. Regenerar: `pip install trimesh numpy && npm run build:shopy-models`. Inventario con tamaños/triángulos en `public/assets/shopy3d/inventory.json`.

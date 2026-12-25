@@ -15,6 +15,7 @@ import { CITY, groundHeight, type PropInstance } from "../lib/city";
 import { runtime } from "../lib/world";
 import { textTexture } from "../lib/textures";
 import { KitModel } from "./KitModel";
+import { ShopyModels } from "./ShopyModels";
 import { QUALITY, enhanceObject } from "./visuals";
 
 const CURB = CITY.curbHeight;
@@ -599,6 +600,7 @@ export function World() {
   return (
     <group>
       <City />
+      <ShopyModels />
       {Object.entries(CITY.props).map(([id, items]) =>
         items.length ? <InstancedProp key={id} id={id} items={items} shadows={id !== "hydrant" && id !== "trash_bin" && !(QUALITY.tier === "low" && ["bench", "planter", "traffic_light"].includes(id))} /> : null,
       )}
