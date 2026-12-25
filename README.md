@@ -1,8 +1,26 @@
-# CEO Empire 🎩👑
+# CEO Empire — Idle Shopy Crafter 👑🛒
 
-> Juego 3D de mundo abierto en el navegador, estilo GTA — React Three Fiber + Zustand + Vite, con la ciudad, los coches y los personajes modelados en Blender.
+> Idle tycoon móvil-first: automatiza tiendas IA por API, agentes, diseño web, Google/SEO, TPV, taller láser y Apps/CRM. **Tu tienda vende. Tú duermes.**
 
-La historia del CEO de **Shopy Crafter**: de un pequeño marketplace para creadores a un imperio que sale a bolsa. Una ciudad de 25 manzanas, 14 misiones principales en 5 actos, 11 secundarias, 9 negocios con ingresos pasivos, empleados, coches conducibles, combate, policía, el Club Diamante, ciclo día/noche y guardado automático.
+## Jugar
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # 175 tests
+npm run build      # producción en dist/public
+npm run preview
+```
+
+- **Modo idle (nuevo, por defecto):** 8 generadores Shopy Crafter, compra x1/x10/x100, cobro manual con propina, managers IA que automatizan, mejoras, misiones, logros, eventos, ganancias offline con cap ampliable y prestigio **Salida a Bolsa** con Acciones Shopy (ASH) y especialización por run.
+- **Ciudad 3D:** reutiliza la ciudad Blender del repo como capa visual; cada negocio levanta su torre dorada según unidades y se ilumina al estar listo para cobrar.
+- **Guardado seguro:** envelope versionado con checksum, doble slot con backup, exportar/importar partida. La partida clásica `ceo-empire-save-v3` **nunca se borra**: se copia a `ceo-empire-legacy-backup` y se migra con bonus a favor del jugador.
+- **Modo clásico GTA:** sigue disponible en `/?classic=1` (código original intacto en `src/ClassicApp.tsx`).
+- **CTA Shopy Crafter:** guías gratis y contacto con UTM, sin interrumpir el loop. Agentes siempre a contacto personalizado.
+
+Arquitectura idle: motor puro testeable en `src/engine/` (`balance.ts` data-driven + `economy.ts`), UI en `src/idle/`. Cambiar balance = editar `balance.ts`.
+
+---
 
 ## 📖 Historia
 

@@ -9,7 +9,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "build:assets": "python3 blender/build_assets.py"
+    "build:assets": "python3 blender/build_assets.py",
+    "balance": "vitest run src/engine/economy.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -29,5 +30,5 @@
     "three": "^0.184.0",
     "zustand": "^5.0.14"
   },
-  "description": "CEO Empire — juego de mundo abierto en el navegador (React Three Fiber + Zustand)"
+  "description": "CEO Empire — idle tycoon Shopy Crafter (React Three Fiber + Zustand)"
 }
