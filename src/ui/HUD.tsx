@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useGame, formatMoney, missionProgressText, isUiBlocking, availableSideMissions } from "../lib/gameStore";
 import { WEAPONS, missionById, MAX_BUSINESS_LEVEL, upgradeCost, BUSINESSES } from "../lib/gameData";
 import { runtime, input } from "../lib/world";
+import { useIdle, idleIncomePerSec } from "../idle/idleStore";
 
 function Bar({ value, max, color, height = 8 }: { value: number; max: number; color: string; height?: number }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
@@ -90,6 +91,8 @@ export function HUD() {
   const ownedLevel = useGame(s => nearby.businessId ? s.ownedBusinesses[nearby.businessId] ?? 0 : 0);
   const price = useGame(s => nearby.businessId ? s.businessPrice(nearby.businessId) : 0);
   const phase = useGame(s => s.phase);
+  const idleUnits = useIdle(s => Object.values(s.idle.units).reduce((a, b) => a + b, 0));
+  const idleIps = idleUnits > 0 ? idleIncomePerSec() : 0;
 
   useEffect(() => {
     if (!result) return;
@@ -116,8 +119,8 @@ export function HUD() {
         <div className="hud-row" style={{ marginTop: 6 }}><span>⚖️ Karma</span><span style={{ color: karmaColor }}>{karmaLabel} ({karma > 0 ? "+" : ""}{karma})</span></div>
         <Bar value={karma + 100} max={200} color={karmaColor} height={5} />
         <div className="money">{formatMoney(money)}</div>
-        {income > 0 && <div className="income">+{formatMoney(income)}/s · {owned} negocios · {employees} empleados</div>}
-        {income === 0 && <div className="income dim">Sin ingresos pasivos: compra un negocio</div>}
+        {income + idleIps > 0 && <div className="income">+{formatMoney(income + idleIps)}/s · {owned} negocios · {employees} empleados{idleIps > 0 ? ` · IA +${formatMoney(idleIps)}/s` : ""}</div>}
+        {income + idleIps === 0 && <div className="income dim">Sin ingresos pasivos: compra un negocio o Guías Gratis en Imperio IA</div>}
       </div>
 
       {/* Arriba derecha: búsqueda, hora, arma */}

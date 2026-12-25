@@ -3,6 +3,9 @@ import { useGame, formatMoney } from "../lib/gameStore";
 import { BUSINESSES, MAIN_MISSIONS, SIDE_MISSIONS, STORY, SIDE_BOSS_IDS, NPC_CONFIGS, MAX_BUSINESS_LEVEL, MAX_EMPLOYEES, businessIncome, upgradeCost } from "../lib/gameData";
 import { availableSideMissions } from "../lib/gameStore";
 import { runtime } from "../lib/world";
+import { useIdle } from "../idle/idleStore";
+import { generatorOfBusiness } from "../idle/integration";
+import { GENERATORS } from "../engine/balance";
 
 function fmtTime(sec: number) {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
@@ -26,6 +29,9 @@ export function EmpirePanel() {
   const deaths = useGame(s => s.deaths);
   const karma = useGame(s => s.karma);
   const upgrade = useGame(s => s.upgradeBusiness);
+  const buyBusiness = useGame(s => s.buyBusiness);
+  const idleUnits = useIdle(s => s.idle.units);
+  const idleManagers = useIdle(s => s.idle.managers);
   const businessPrice = useGame(s => s.businessPrice);
   const sideAvailable = useGame(useShallow(s => availableSideMissions(s).map(m => m.id)));
   if (!show) return null;
@@ -58,7 +64,7 @@ export function EmpirePanel() {
                   <div className="item-body">
                     <div className="item-name">{b.name} {lvl ? <span className="qty">Nv {lvl}{lvl >= MAX_BUSINESS_LEVEL ? " MAX" : ""}</span> : null}</div>
                     <div className="item-desc">
-                      {lvl ? `+${formatMoney(businessIncome(b, lvl))}/s` : `${formatMoney(businessPrice(b.id))} · +${formatMoney(b.incomePerSec)}/s`} · a {d} m
+{lvl ? `+${formatMoney(businessIncome(b, lvl))}/s` : `${formatMoney(businessPrice(b.id))} · +${formatMoney(b.incomePerSec)}/s`} · a {d} m{(() => { const map = generatorOfBusiness(b.id); const gen = map && GENERATORS.find(g => g.id === map.generatorId); return gen ? ` · ${gen.icon} ${idleUnits[gen.id] ?? 0} uds IA${idleManagers.includes(gen.id) ? " · 🤖 manager" : ""}` : " · 📈 Salida a Bolsa"; })()}
                     </div>
                   </div>
                   {lvl > 0 && lvl < MAX_BUSINESS_LEVEL && (
@@ -66,7 +72,7 @@ export function EmpirePanel() {
                       Mejorar {formatMoney(upgradeCost(b, lvl))}
                     </button>
                   )}
-                  {lvl === 0 && <span className="item-desc">Ve al marcador y pulsa B</span>}
+{lvl === 0 && <button className="btn btn-gold" disabled={money < businessPrice(b.id)} onClick={() => buyBusiness(b.id)}>Comprar {formatMoney(businessPrice(b.id))}</button>}
                 </div>
               );
             })}

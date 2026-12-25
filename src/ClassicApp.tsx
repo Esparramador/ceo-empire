@@ -9,6 +9,7 @@ import { EmpirePanel } from "./ui/EmpirePanel";
 import { HelpPanel, PauseMenu, DeadScreen, VictoryScreen } from "./ui/Overlays";
 import { StoryIntro, ActBanner } from "./ui/StoryIntro";
 import { Game } from "./game/Game";
+import IdleLayer from "./idle/IdleLayer";
 
 class GameErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -31,7 +32,7 @@ class GameErrorBoundary extends Component<{ children: ReactNode }, { error: Erro
   }
 }
 
-export default function App() {
+export default function App({ idle = true }: { idle?: boolean }) {
   const phase = useGame(s => s.phase);
   const inGame = phase !== "menu";
 
@@ -53,6 +54,7 @@ export default function App() {
           <DeadScreen />
           <VictoryScreen />
           <StoryIntro />
+          {idle && <IdleLayer />}
         </GameErrorBoundary>
       )}
     </>

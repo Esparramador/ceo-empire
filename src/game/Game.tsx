@@ -9,6 +9,7 @@ import { NPCSystem } from "./NPCSystem";
 import { VehicleSystem } from "./VehicleSystem";
 import { MissionSystem } from "./MissionSystem";
 import { Pickups } from "./Pickups";
+import { IdleWorld } from "./IdleWorld";
 
 /**
  * The models load inside the Canvas, whose Suspense fallback can only be 3D,
@@ -64,6 +65,7 @@ export function Game() {
             <NPCSystem />
             <VehicleSystem />
             <MissionSystem />
+            <IdleWorld />
             <SceneReady onReady={onReady} />
           </Suspense>
         </Canvas>

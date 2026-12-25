@@ -5,6 +5,7 @@ export interface IdleState {
   units:Record<string,number>; progress:Record<string,number>; managers:string[]; upgrades:string[];
   missionsClaimed:string[]; achievements:string[]; clicks:number; startedAt:number; lastSeen:number;
   boostUntil:number; onboardingStep:number; specialization:string|null; legacyBonus?:number;
+  worldMult?:number; generatorMult?:Record<string,number>; // capa mundo (integration.ts), no se persiste como progreso
 }
 export const freshState=(now=Date.now()):IdleState=>({version:1,cash:15,lifetime:0,runLifetime:0,ash:0,prestiges:0,units:{},progress:{},managers:[],upgrades:[],missionsClaimed:[],achievements:[],clicks:0,startedAt:now,lastSeen:now,boostUntil:0,onboardingStep:0,specialization:null});
 const gen=(id:string)=>GENERATORS.find(g=>g.id===id)!;
@@ -24,7 +25,7 @@ export function synergyMult(s:IdleState,id:string){
  return m;
 }
 export function globalMult(s:IdleState,now=Date.now()){
- let m=1+0.02*s.ash; m*=1+0.01*s.achievements.length;
+ let m=(1+0.02*s.ash)*(s.worldMult??1); m*=1+0.01*s.achievements.length;
  for(const u of UPGRADES)if(u.kind==="global"&&s.upgrades.includes(u.id))m*=u.value;
  if(s.upgrades.includes("directora"))m*=1; // value already counted
  if(now<s.boostUntil)m*=2;
@@ -36,7 +37,7 @@ export function specializationMult(s:IdleState,id:string){
  if(s.specialization==="marca"&&["web","seo","laser"].includes(id))return 3;
  return 1;
 }
-export function cycleIncome(s:IdleState,id:string,now=Date.now()){const g=gen(id),u=s.units[id]||0;return g.baseIncome*u*milestoneMult(u)*synergyMult(s,id)*specializationMult(s,id)*globalMult(s,now);}
+export function cycleIncome(s:IdleState,id:string,now=Date.now()){const g=gen(id),u=s.units[id]||0;return g.baseIncome*u*milestoneMult(u)*synergyMult(s,id)*specializationMult(s,id)*globalMult(s,now)*(s.generatorMult?.[id]??1);}
 export function incomePerSecond(s:IdleState,now=Date.now(),onlyManaged=false){return GENERATORS.reduce((sum,g)=>{if(onlyManaged&&!s.managers.includes(g.id))return sum;return sum+cycleIncome(s,g.id,now)/g.cycle;},0);}
 export function clickValue(s:IdleState,now=Date.now()){let base=1;if(s.upgrades.includes("plantillas"))base*=3;return Math.max(base,incomePerSecond(s,now)*0.02);}
 function earn(s:IdleState,amount:number){if(amount>0&&Number.isFinite(amount)){s.cash+=amount;s.lifetime+=amount;s.runLifetime+=amount;}}

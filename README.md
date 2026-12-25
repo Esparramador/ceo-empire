@@ -1,24 +1,29 @@
 # CEO Empire — Idle Shopy Crafter 👑🛒
 
-> Idle tycoon móvil-first: automatiza tiendas IA por API, agentes, diseño web, Google/SEO, TPV, taller láser y Apps/CRM. **Tu tienda vende. Tú duermes.**
+> El juego completo construido (ciudad Blender, historia, coches, combate) con la capa **idle tycoon** integrada encima: cada negocio del mapa es una línea Shopy Crafter que vende sola. **Tu tienda vende. Tú duermes.**
 
 ## Jugar
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 175 tests
+npm test           # 179 tests
 npm run build      # producción en dist/public
 npm run preview
 ```
 
-- **Modo idle (nuevo, por defecto):** 8 generadores Shopy Crafter, compra x1/x10/x100, cobro manual con propina, managers IA que automatizan, mejoras, misiones, logros, eventos, ganancias offline con cap ampliable y prestigio **Salida a Bolsa** con Acciones Shopy (ASH) y especialización por run.
-- **Ciudad 3D:** reutiliza la ciudad Blender del repo como capa visual; cada negocio levanta su torre dorada según unidades y se ilumina al estar listo para cobrar.
-- **Guardado seguro:** envelope versionado con checksum, doble slot con backup, exportar/importar partida. La partida clásica `ceo-empire-save-v3` **nunca se borra**: se copia a `ceo-empire-legacy-backup` y se migra con bonus a favor del jugador.
-- **Modo clásico GTA:** sigue disponible en `/?classic=1` (código original intacto en `src/ClassicApp.tsx`).
-- **CTA Shopy Crafter:** guías gratis y contacto con UTM, sin interrumpir el loop. Agentes siempre a contacto personalizado.
+- **Por defecto (`/`): juego completo + idle integrado.** Ciudad de 25 manzanas, 14 misiones en 5 actos, 11 secundarias, 9 negocios, empleados, 8 coches, combate, policía, Club Diamante, NPCs, HUD/minimapa, día/noche, sonido y guardado — todo lo construido, sin sustituir.
+- **Caja única:** el dinero es el mismo para mundo e idle. Ingreso total = negocios del mapa + generadores IA (visible en HUD y chip Imperio IA).
+- **8 generadores en edificios reales:** Guías→Cafetería Digital, Tiendas IA→E-commerce Hub, Agentes→Torre de IA, Web→Estudio de Diseño, Google/SEO→Agencia Marketing, TPV→Club Diamante (x2 de noche), Láser→Escuela de Código, Apps/CRM→Fábrica de Apps. El 9º, Shopy Empire, es la **Salida a Bolsa** (ASH + especialización; resetea solo la capa IA).
+- **Desbloqueo por historia o por compra:** cada línea se abre completando su misión principal o comprando su edificio en el mapa. Nivel de edificio multiplica su generador (Nv3 x2.56); sin edificio opera a x0.50 desde el HQ.
+- **Comprar donde quieras:** panel Imperio IA (chip inferior), tarjeta en la puerta del negocio, teclas B/U, panel Imperio (Tab) con compra directa. Managers IA visibles como robots en la puerta; empleados contratados en la calle +10% también a la IA.
+- **Mundo que afecta al idle:** secundarias y jefes derrotados = boost x2 10 min, búsqueda ≥3★ = -20% IA, Taxi Crafter paga carreras, club x2 de noche. Offline unificado: negocios del mapa + managers, con cap ampliable.
+- **Móvil:** joystick táctil, botones F/E/B/U/ataque/salto, giro de cámara y panel a pantalla completa.
+- **Guardado:** partida del mundo `ceo-empire-save-v3` intacta + capa IA versionada con checksum y doble slot; la copia legacy nunca se borra.
+- **`/?classic=1`:** juego original sin capa idle. **`/?panel=1`:** panel idle suelto del MVP anterior.
+- **CTA Shopy Crafter:** guías gratis y contacto con UTM en el panel. Agentes siempre a contacto personalizado.
 
-Arquitectura idle: motor puro testeable en `src/engine/` (`balance.ts` data-driven + `economy.ts`), UI en `src/idle/`. Cambiar balance = editar `balance.ts`.
+Arquitectura: motor puro en `src/engine/`, mapeo mundo↔idle en `src/idle/integration.ts`, estado compartido en `src/idle/idleStore.ts`, balizas/managers 3D en `src/game/IdleWorld.tsx`, panel en `src/idle/IdleLayer.tsx`.
 
 ---
 

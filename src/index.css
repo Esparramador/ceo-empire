@@ -206,3 +206,35 @@ kbd { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.2
 .event-card{position:fixed;left:12px;right:12px;bottom:14px;z-index:70;display:flex;gap:12px;align-items:flex-start;background:rgba(16,24,39,.97);border:2px solid #f5c542;border-radius:20px;padding:15px;box-shadow:0 20px 60px #000}.event-card>span{font-size:36px}.event-card div{flex:1}.event-card p{color:#cbd5e1;font-size:13px;margin:3px 0 10px}.event-card button{border-radius:999px;border:1px solid #f5c542;background:rgba(245,197,66,.15);color:#f5c542;padding:9px 12px;font-weight:900;margin-right:6px;cursor:pointer}.event-close{background:none!important;border:0!important;color:#fff!important;font-size:20px}
 @media(max-width:640px){.brand span{display:none}.city-wrap{height:31dvh;min-height:210px}.gen-icon{font-size:28px;width:38px}.gen-info small{font-size:11px}.manager-row{align-items:flex-start;flex-direction:column}.manager-row button{width:100%}.spec-grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr 1fr}.tabs button{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.float-text{animation:none}.progress i{transition:none}}
+
+/* Idle integrado sobre el mundo completo */
+.idle-chip{position:fixed;left:14px;bottom:86px;z-index:30;display:flex;align-items:center;gap:9px;max-width:min(430px,calc(100vw - 28px));padding:8px 13px 8px 8px;border-radius:999px;border:1px solid rgba(245,197,66,.65);background:rgba(8,12,20,.88);color:#fff;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.55);text-align:left}
+.idle-chip img{width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid #f5c542;flex:none}
+.idle-chip b{display:block;color:#f5c542;font-size:12px;letter-spacing:.4px}
+.idle-chip small{display:block;color:#cbd5e1;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idle-panel{position:fixed;top:0;right:0;bottom:0;z-index:60;width:min(520px,100vw);display:flex;flex-direction:column;background:rgba(6,10,18,.97);border-left:1px solid rgba(245,197,66,.45);box-shadow:-24px 0 60px rgba(0,0,0,.65);backdrop-filter:blur(12px)}
+.idle-panel>header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.1)}
+.idle-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:10px 12px}
+.idle-stats div{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:8px;text-align:center}
+.idle-stats b{display:block;color:#f5c542;font-size:14px}
+.idle-stats span{font-size:10px;color:#94a3b8}
+.idle-scroll{flex:1;overflow:auto;padding:12px 12px 28px;scrollbar-width:thin}
+.door-card{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:29;display:flex;flex-direction:column;gap:5px;align-items:center;max-width:min(560px,calc(100vw - 24px));padding:10px 14px;border-radius:16px;border:1px solid rgba(245,197,66,.6);background:rgba(8,12,20,.92);color:#fff;text-align:center;backdrop-filter:blur(8px)}
+.door-card span{font-size:12px;color:#cbd5e1}
+.door-card div{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
+.door-card button{min-height:42px;border-radius:999px;border:1px solid #f5c542;background:rgba(245,197,66,.16);color:#f5c542;font-weight:900;padding:8px 13px;cursor:pointer}
+.touch-controls{display:none}
+@media(pointer:coarse){
+  .touch-controls{display:block}
+  .joystick{position:fixed;left:18px;bottom:150px;z-index:28;width:118px;height:118px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(8,12,20,.45);touch-action:none;display:grid;place-items:center}
+  .joystick-knob{width:52px;height:52px;border-radius:50%;background:rgba(245,197,66,.85);box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none}
+  .touch-buttons{position:fixed;right:14px;bottom:150px;z-index:28;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+  .touch-buttons button{min-width:56px;min-height:52px;border-radius:999px;border:1px solid rgba(245,197,66,.7);background:rgba(8,12,20,.78);color:#fff;font-weight:900;font-size:16px;touch-action:none}
+  .minimap{width:104px;height:104px;bottom:86px;right:12px}
+  .hud-tl{width:178px}.hud-tr{min-width:128px}.hud-mission{max-width:92vw;top:172px}.lock-hint{display:none!important}.hints{display:none}
+  .idle-chip{bottom:14px;left:12px;max-width:calc(100vw - 24px)}
+  .door-card{bottom:286px}
+  .notifications{bottom:286px;max-width:70vw}
+  .idle-panel{width:100vw}
+  .idle-stats{grid-template-columns:repeat(2,1fr)}
+}

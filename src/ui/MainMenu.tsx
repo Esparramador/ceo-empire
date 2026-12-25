@@ -42,7 +42,7 @@ export function MainMenu() {
         <p className="menu-intro">
           De un pequeño marketplace para creadores a un imperio que cotiza en bolsa: {MAIN_MISSIONS.length} misiones principales
           en {STORY.acts.length} actos, {SIDE_MISSIONS.length} misiones secundarias, {BUSINESSES.length} negocios (incluido el Club Diamante),
-          coches, jefes rivales y una ciudad viva.
+          coches, jefes rivales y una ciudad viva — con tu Imperio IA idle integrado: cada negocio del mapa es una línea Shopy Crafter que vende sola, con managers IA y salida a bolsa.
         </p>
 
         <div className="menu-label">Elige tu CEO</div>
@@ -78,7 +78,7 @@ export function MainMenu() {
           </div>
         )}
 
-        <div className="menu-footer">Se guarda automáticamente en tu navegador. Recomendado: Chrome o Edge en escritorio.</div>
+        <div className="menu-footer">Se guarda automáticamente en tu navegador. Escritorio y móvil (joystick táctil + panel Imperio IA). @shopycrafter</div>
       </div>
     </div>
   );
